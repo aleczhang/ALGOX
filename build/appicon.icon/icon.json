@@ -20,8 +20,33 @@
               }
             }
           ],
-          "image-name" : "wails_icon_vector.svg",
-          "name" : "wails_icon_vector",
+          "image-name" : "algox_a.svg",
+          "name" : "algox_a",
+          "position" : {
+            "scale" : 0.85,
+            "translation-in-points" : [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "fill-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "srgb:0.63137,0.63137,0.66667,1.00000"
+              }
+            },
+            {
+              "appearance" : "tinted",
+              "value" : {
+                "solid" : "srgb:0.68000,0.68000,0.72000,1.00000"
+              }
+            }
+          ],
+          "image-name" : "algox_check.svg",
+          "name" : "algox_check",
           "position" : {
             "scale" : 0.85,
             "translation-in-points" : [

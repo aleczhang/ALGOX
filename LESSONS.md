@@ -10,6 +10,10 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-11-25: the Mac app showed the prohibited icon
+The bundle was created on Windows, so `CFBundleExecutable` stayed `algox.exe` while `Contents/MacOS` held `algox`. macOS treats that as a broken app and draws the circle-slash, ignoring `icons.icns`.
+Rule: after the first `wails3 task common:update:build-assets`, `CFBundleExecutable` must equal `APP_NAME` with no `.exe`.
+
 ## 2026-11-25: a double-click on the window top did not zoom
 `InvisibleTitleBarHeight` made the top strip start a native drag on the first
 click, so the second click never reached Wails' zoom. The logo sat 84px from

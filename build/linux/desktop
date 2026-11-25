@@ -1,13 +1,13 @@
 [Desktop Entry]
 Version=1.0
-Name=My Product
-Comment=A ALGOX application
+Name=ALGOX
+Comment=ALGOX
 # The Exec line includes %u to pass the URL to the application
-Exec=/usr/local/bin/algox.exe %u
+Exec=/usr/local/bin/algox %u
 Terminal=false
 Type=Application
-Icon=algox.exe
+Icon=algox
 Categories=Utility;
-StartupWMClass=algox.exe
+StartupWMClass=algox
 
  
