@@ -1,0 +1,68 @@
+// Small pieces the practice pages share: dates, a problem's status and
+// verdicts, the mock-data banner, chips, and opening a problem from another
+// page.
+(function () {
+  const { h } = App;
+  const ui = {
+    // date shows a Unix time as 2026-05-01 14:03.
+    date(sec) {
+      if (!sec) return "—";
+      const d = new Date(sec * 1000), p = n => String(n).padStart(2, "0");
+      return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+    },
+
+    // ago shows a Unix time as how long ago it was.
+    ago(sec) {
+      if (!sec) return t("Never");
+      const s = Math.max(0, Date.now() / 1000 - sec);
+      if (s < 3600) return t("{n} min ago").replace("{n}", Math.max(1, Math.round(s / 60)));
+      if (s < 86400) return t("{n} h ago").replace("{n}", Math.round(s / 3600));
+      return t("{n} d ago").replace("{n}", Math.round(s / 86400));
+    },
+
+    statusLabel(v) { return t((Store.STATUSES.find(s => s[0] === v) || [, v])[1]); },
+    causeLabel(v) { return t((Store.CAUSES.find(s => s[0] === v) || [, v])[1]); },
+    level(n) { return t(Store.LEVELS[n] || "Unknown"); },
+
+    // status is a problem's status: a dot of its color and its name.
+    status(v) {
+      const tone = { ac: "ok", ac_editorial: "info", partial: "warn", failed: "bad" }[v];
+      return h("span", { class: "st" }, h("span", { class: "dot " + tone }), ui.statusLabel(v));
+    },
+
+    // verdict is a submission's verdict, with its score when it has one.
+    verdict(s) {
+      const tone = s.verdict === "AC" ? "ok" : s.score > 0 ? "warn" : "bad";
+      return h("span", { class: "st" }, h("span", { class: "dot " + tone }), s.verdict, s.score != null && s.verdict !== "AC" ? " · " + s.score : "");
+    },
+
+    // diff is a problem's level and the platform's own difficulty.
+    diff(r) {
+      if (!r.diff_level && !r.diff_raw) return h("span", { class: "muted" }, "—");
+      return h("span", null, ui.level(r.diff_level), r.diff_raw && r.platform.id !== "luogu" && Number(r.diff_raw) >= 0 ? h("span", { class: "muted" }, " " + r.diff_raw) : "");
+    },
+
+    // chips is a row of toggles; picked is an array changed in place.
+    chips(options, picked, onchange) {
+      const box = h("div", { class: "chips" });
+      const draw = () => box.replaceChildren(...options.map(([v, label]) => h("button", {
+        type: "button", class: "chip" + (picked.includes(v) ? " on" : ""), "aria-pressed": String(picked.includes(v)),
+        onclick: () => { const i = picked.indexOf(v); if (i >= 0) picked.splice(i, 1); else picked.push(v); draw(); onchange && onchange(); },
+      }, t(label))));
+      draw();
+      return box;
+    },
+
+    // mockNote says the page shows made-up data.
+    mockNote() {
+      return Store.mock ? h("div", { class: "banner" }, h("span", { class: "dot warn" }), t("Showing mock data. Changes are lost when the page reloads.")) : "";
+    },
+
+    // openProblem shows a problem's detail on the Problems page.
+    openProblem(id) {
+      ui.opening = id;
+      if (App.view === "problems") App.render(); else App.show("problems");
+    },
+  };
+  App.ui = ui;
+})();

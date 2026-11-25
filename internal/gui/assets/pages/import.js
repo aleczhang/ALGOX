@@ -1,0 +1,112 @@
+// Import: platform accounts and their sync, a table pasted from an OJ that
+// has no API, one problem added by hand, and the log of past imports.
+(function () {
+  // The paste box keeps its text and columns while the page redraws.
+  const paste = { platform: "custom-1", text: "", cols: ["pid", "title", "verdict", "time"] };
+  const FIELDS = [["", "Skip"], ["pid", "Problem id"], ["title", "Title"], ["verdict", "Verdict"], ["time", "Time"]];
+
+  App.page({
+    id: "import",
+    title: "Import",
+    group: "Data",
+    icon: '<path d="M8 2.5v7.5M5 7l3 3 3-3"/><path d="M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/>',
+    async render(el) {
+      const { h, ui } = App;
+      const [platforms, accounts, runs] = await Promise.all([Store.platforms(), Store.accounts(), Store.imports()]);
+      const row = (n, d, right) => h("div", { class: "row" },
+        h("div", { class: "l" }, h("div", { class: "n" }, n), d && h("div", { class: "d" }, d)), h("div", { class: "r" }, right));
+      const run = fn => async () => { try { await fn(); } catch (e) { App.toast(e.message); } };
+
+      el.append(ui.mockNote(), h("div", { class: "sec" }, t("Accounts")));
+      const box = h("div", { class: "card rows" });
+      for (const id of ["codeforces", "atcoder"]) {
+        const p = platforms.find(x => x.id === id);
+        const a = accounts.find(x => x.platform_id === id);
+        const handle = h("input", { class: "field wide", value: a ? a.handle : "", placeholder: t("Handle"), "aria-label": t("Handle") });
+        const ok = !a || !a.last || a.last.result === "ok";
+        box.append(row(p.name,
+          a ? [h("span", { class: "dot " + (ok ? "ok" : "bad") }), " ", ok ? t("Synced {t}, {n} problems").replace("{t}", ui.ago(a.synced_at)).replace("{n}", a.problems) : a.last.error]
+            : t("Enter a handle to import every past submission"),
+          [handle,
+            h("button", { type: "button", class: "btn", onclick: run(async () => { await Store.setAccount(id, handle.value); App.toast(t("Saved")); App.render(); }) }, t("Save")),
+            a ? h("button", { type: "button", class: "btn primary", onclick: run(async () => { await Store.sync(a.id); App.toast(t("No new submissions")); App.render(); }) }, t("Sync")) : ""]));
+      }
+      box.append(row(platforms.find(x => x.id === "luogu").name, t("How to import from Luogu is not decided yet. Add its problems by hand for now."),
+        h("span", { class: "dot warn" })));
+      el.append(box);
+
+      // paste: a table copied from an OJ's submissions page
+      el.append(h("div", { class: "sec" }, t("Paste from an OJ")));
+      const custom = platforms.filter(p => !p.builtin);
+      const text = h("textarea", { class: "area code", rows: "5", spellcheck: "false", placeholder: t("Copy the table on the OJ's submissions page and paste it here") }, paste.text);
+      const cols = h("div", { class: "cols" });
+      const preview = h("div");
+      const drawPaste = () => {
+        paste.text = text.value;
+        const first = paste.text.split(/\r?\n/).find(l => l.trim());
+        const n = first ? first.trim().split(/\t| {2,}/).length : 0;
+        while (paste.cols.length < n) paste.cols.push("");
+        cols.replaceChildren(...paste.cols.slice(0, n).map((c, i) => h("div", { class: "col-pick" },
+          h("div", { class: "k" }, t("Column {n}").replace("{n}", i + 1)),
+          App.seg(FIELDS, c, v => { paste.cols[i] = v; drawPaste(); }))));
+        const rows = n ? Store.parsePaste(paste.text, paste.cols.slice(0, n)) : [];
+        preview.replaceChildren(rows.length ? h("table", { class: "tbl" },
+          h("thead", null, h("tr", null, ["Problem id", "Title", "Verdict", "Time"].map(c => h("th", null, t(c))))),
+          h("tbody", null, rows.slice(0, 6).map(r => h("tr", null,
+            h("td", { class: "pid" }, r.pid), h("td", null, r.title || "—"), h("td", null, ui.verdict(r)), h("td", { class: "muted num" }, r.time || "—"))))) : "");
+        preview.rows = rows;
+      };
+      text.addEventListener("input", drawPaste);
+      const sample = "1005\t树的直径\tAccepted\t2026-05-02 19:20\n1006\t拓扑排序\tWrong Answer\t2026-05-02 20:05";
+      el.append(h("div", { class: "card rows" },
+        row(t("Platform"), null, custom.length ? App.seg(custom.map(p => [p.id, p.name]), paste.platform, v => { paste.platform = v; App.render(); }) : h("span", { class: "muted" }, "—")),
+        h("div", { class: "row col" }, text, cols, preview),
+        h("div", { class: "row end" },
+          h("button", { type: "button", class: "btn", onclick: () => { text.value = sample; drawPaste(); } }, t("Try a sample")),
+          h("button", { type: "button", class: "btn primary", onclick: run(async () => {
+            if (!preview.rows || !preview.rows.length) throw new Error(t("Nothing to import: no row has a problem id"));
+            const r = await Store.importPaste(paste.platform, preview.rows);
+            paste.text = "";
+            App.toast(t("{n} added").replace("{n}", r.added));
+            App.render();
+          }) }, t("Import")))));
+      drawPaste();
+
+      // manual: one problem from its link
+      el.append(h("div", { class: "sec" }, t("Add by hand")));
+      const f = { platform: "", pid: "", verdict: "AC" };
+      const url = h("input", { class: "field full", placeholder: "https://www.luogu.com.cn/problem/P1001", "aria-label": t("Link") });
+      const title = h("input", { class: "field full", placeholder: t("Title"), "aria-label": t("Title") });
+      const found = h("div", { class: "d" }, t("Paste the problem's link"));
+      url.addEventListener("input", () => {
+        const m = Store.parseUrl(url.value.trim());
+        Object.assign(f, m || { platform: "", pid: "" });
+        found.textContent = m ? platforms.find(p => p.id === m.platform).name + " · " + m.pid : url.value ? t("Not a link ALGOX knows") : t("Paste the problem's link");
+      });
+      const vbox = h("span");
+      const drawV = () => vbox.replaceChildren(App.seg(Store.VERDICTS.slice(0, 4).map(v => [v, v]), f.verdict, v => { f.verdict = v; drawV(); }));
+      drawV();
+      el.append(h("div", { class: "card rows" },
+        h("div", { class: "row col" }, h("div", { class: "n" }, t("Link")), url, found),
+        h("div", { class: "row col" }, h("div", { class: "n" }, t("Title")), title),
+        row(t("Verdict"), null, vbox),
+        h("div", { class: "row end" }, h("button", { type: "button", class: "btn primary", onclick: run(async () => {
+          const id = await Store.addManual({ ...f, url: url.value.trim(), title: title.value.trim() });
+          App.toast(t("Added"));
+          ui.openProblem(id);
+        }) }, t("Add")))));
+
+      // the log
+      el.append(h("div", { class: "sec" }, t("Import log")),
+        h("div", { class: "card" }, h("table", { class: "tbl" },
+          h("thead", null, h("tr", null, ["Started", "Platform", "Kind", "Fetched", "Added", "Result"].map(c => h("th", null, t(c))))),
+          h("tbody", null, runs.map(r => h("tr", null,
+            h("td", { class: "num" }, ui.date(r.started_at)),
+            h("td", null, r.platform.name, r.account ? h("span", { class: "muted" }, " · " + r.account.handle) : ""),
+            h("td", { class: "muted" }, t({ sync: "Sync", paste: "Paste", manual: "Manual" }[r.kind])),
+            h("td", { class: "num" }, r.fetched),
+            h("td", { class: "num" }, r.added),
+            h("td", null, h("span", { class: "st" }, h("span", { class: "dot " + (r.result === "ok" ? "ok" : "bad") }), r.result === "ok" ? t("Done") : r.error))))))));
+    },
+  });
+})();

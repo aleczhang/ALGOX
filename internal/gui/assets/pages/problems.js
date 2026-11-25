@@ -1,0 +1,122 @@
+// Problems: the list, searched and filtered, and one problem's detail, its
+// submissions and the student's review. The detail opens in place of the
+// list (App.ui.openProblem) and goes back to it with the filters kept.
+(function () {
+  const filter = { q: "", platform: "", status: "", pending: false };
+  let open = null;
+
+  App.page({
+    id: "problems",
+    title: "Problems",
+    group: "Practice",
+    icon: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5 6h6M5 8.5h6M5 11h3.5"/>',
+    render(el) {
+      if (App.ui.opening != null) { open = App.ui.opening; App.ui.opening = null; }
+      if (App.ui.pendingOnly) { Object.assign(filter, { q: "", platform: "", status: "", pending: true }); App.ui.pendingOnly = false; open = null; }
+      if (open != null) detail(el, open); else list(el);
+    },
+  });
+
+  async function list(el) {
+    const { h, ui } = App;
+    const platforms = await Store.platforms();
+    const body = h("div");
+    const search = h("input", { class: "field search", type: "search", placeholder: t("Search problem id, title or tag"), value: filter.q, "aria-label": t("Search") });
+    search.addEventListener("input", () => { filter.q = search.value; draw(); });
+
+    const bar = () => h("div", { class: "toolbar" },
+      search,
+      App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); }),
+      App.seg([["", "All"], ...Store.STATUSES], filter.status, v => { filter.status = v; redraw(); }),
+      h("button", { type: "button", class: "chip" + (filter.pending ? " on" : ""), "aria-pressed": String(filter.pending), onclick: () => { filter.pending = !filter.pending; redraw(); } }, t("To review only")));
+    const top = h("div");
+    const redraw = () => { top.replaceChildren(bar()); draw(); };
+
+    async function draw() {
+      const rows = await Store.problems(filter);
+      if (!rows.length) { body.replaceChildren(h("div", { class: "card" }, h("div", { class: "note" }, t("No problem matches.")))); return; }
+      body.replaceChildren(h("div", { class: "card" }, h("table", { class: "tbl" },
+        h("thead", null, h("tr", null, ["Platform", "Problem", "Difficulty", "Status", "Submissions", "Last submitted", "Reviewed"].map(c => h("th", null, t(c))))),
+        h("tbody", null, rows.map(r => h("tr", { class: "click", tabindex: "0", onclick: () => App.ui.openProblem(r.id), onkeydown: e => e.key === "Enter" && App.ui.openProblem(r.id) },
+          h("td", { class: "muted" }, r.platform.name),
+          h("td", null, h("div", { class: "pt" }, h("span", { class: "pid" }, r.pid), " ", r.title),
+            r.tags.length ? h("div", { class: "tags" }, r.tags.slice(0, 3).join(" · ")) : ""),
+          h("td", null, ui.diff(r)),
+          h("td", null, ui.status(r.status)),
+          h("td", { class: "num" }, r.attempts),
+          h("td", { class: "muted num" }, ui.date(r.last_at)),
+          h("td", null, r.pending ? h("span", { class: "st" }, h("span", { class: "dot warn" }), t("To review")) : r.reviewed ? t("Yes") : h("span", { class: "muted" }, "—"))))))),
+        h("div", { class: "foot" }, t("{n} problems").replace("{n}", rows.length)));
+    }
+
+    el.append(ui.mockNote(), top, body);
+    redraw();
+  }
+
+  async function detail(el, id) {
+    const { h, ui } = App;
+    let p;
+    try { p = await Store.problem(id); } catch (e) { open = null; App.toast(e.message); App.render(); return; }
+    document.getElementById("crumb").replaceChildren(
+      h("button", { type: "button", class: "up", onclick: back }, t("Problems")), h("span", { class: "up" }, " / "), h("span", null, p.pid));
+
+    const rv = { ...p.review, causes: p.review.causes.slice() };
+    const row = (n, d, right) => h("div", { class: "row" },
+      h("div", { class: "l" }, h("div", { class: "n" }, t(n)), d && h("div", { class: "d" }, t(d))), h("div", { class: "r" }, right));
+    const minutes = h("input", { class: "field", type: "number", min: "0", max: "9999", value: rv.minutes ?? "", "aria-label": t("Minutes spent") });
+    const notes = h("textarea", { class: "area", rows: "5", placeholder: t("Where you got stuck, and the right idea") }, rv.notes || "");
+    const code = h("textarea", { class: "area code", rows: "8", spellcheck: "false", placeholder: t("Paste your final code") }, rv.code || "");
+    const statusBox = h("span");
+    const drawStatus = () => statusBox.replaceChildren(App.seg([["auto", "Auto"], ...Store.STATUSES], rv.status || "auto", v => { rv.status = v === "auto" ? null : v; drawStatus(); }));
+    const editBox = h("span");
+    const drawEdit = () => editBox.replaceChildren(App.seg([[0, "No"], [1, "Yes"]], rv.used_editorial ? 1 : 0, v => { rv.used_editorial = v; drawEdit(); }));
+    drawStatus(); drawEdit();
+
+    async function save() {
+      try {
+        await Store.saveReview(id, { ...rv, minutes: minutes.value === "" ? null : Number(minutes.value), notes: notes.value, code: code.value });
+        App.toast(t("Saved"));
+        App.render();
+      } catch (e) { App.toast(e.message); }
+    }
+
+    el.append(
+      ui.mockNote(),
+      h("div", { class: "head" },
+        h("button", { type: "button", class: "btn", onclick: back }, "‹ ", t("Back")),
+        h("div", { class: "grow" }),
+        p.url ? h("a", { class: "btn", href: p.url, target: "_blank", rel: "noopener" }, t("Open on {p}").replace("{p}", p.platform.name)) : ""),
+      h("h1", null, h("span", { class: "pid" }, p.pid), " ", p.title),
+      h("div", { class: "meta" },
+        kv("Platform", p.platform.name),
+        kv("Difficulty", ui.diff(p)),
+        kv("Status", ui.status(p.status)),
+        p.contest ? kv("Contest", p.contest.title) : "",
+        p.tags.length ? kv("Tags", p.tags.join(" · ")) : ""),
+
+      h("div", { class: "sec" }, t("Submissions")),
+      h("div", { class: "card" }, h("table", { class: "tbl" },
+        h("thead", null, h("tr", null, ["Submitted", "Verdict", "Language", "Run time", "When", "Source"].map(c => h("th", null, t(c))))),
+        h("tbody", null, p.submissions.map(s => h("tr", null,
+          h("td", { class: "num" }, ui.date(s.submitted_at)),
+          h("td", null, ui.verdict(s)),
+          h("td", { class: "muted" }, s.language || "—"),
+          h("td", { class: "num muted" }, s.time_ms != null ? s.time_ms + " ms" : "—"),
+          h("td", { class: "muted" }, s.in_contest == null ? "—" : t(s.in_contest ? "In contest" : "Not in contest")),
+          h("td", { class: "muted" }, t({ api: "Synced", paste: "Pasted", manual: "Manual" }[s.source]))))))),
+
+      h("div", { class: "sec" }, t("Review")),
+      h("div", { class: "card rows" },
+        row("Status", "Auto follows the submissions", statusBox),
+        row("Read the editorial", null, editBox),
+        row("Minutes spent", null, minutes),
+        h("div", { class: "row col" }, h("div", { class: "n" }, t("Causes")), ui.chips(Store.CAUSES, rv.causes)),
+        h("div", { class: "row col" }, h("div", { class: "n" }, t("Notes")), notes),
+        h("div", { class: "row col" }, h("div", { class: "n" }, t("Code")), code),
+        h("div", { class: "row end" }, h("button", { type: "button", class: "btn primary", onclick: save }, t("Save review")))));
+
+    function kv(k, v) { return h("div", { class: "kv" }, h("div", { class: "k" }, t(k)), h("div", { class: "v" }, v)); }
+  }
+
+  function back() { open = null; App.render(); }
+})();

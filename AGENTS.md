@@ -24,11 +24,11 @@ a bug finds such a mistake.
 | `main.go` | Where the binary starts; calls `internal/cli.Main`. Nothing else. |
 | `internal/cli` | The commands: `algox` / `algox app` (desktop), `algox web`, `algox version`. |
 | `internal/gui` | The Wails app (`app.go`), the page's handler and JSON API (`api.go`), Browser access (`apppage.go`, `guard.go`), `algox web` (`web.go`). |
-| `internal/gui/assets` | The page: plain HTML/CSS/JS, embedded, no bundler. `pages/` holds one script per page. |
+| `internal/gui/assets` | The page: plain HTML/CSS/JS, embedded, no bundler. `pages/` holds one script per page; `store.js` is the pages' data (mock for now). |
 | `internal/settings` | `settings.json`. |
 | `internal/appdir` | algox's data folder and atomic file writes. |
 | `build/` | Wails packaging per platform (icons, manifests, installers). |
-| `docs/` | Code standards and subsystem references. |
+| `docs/` | Code standards, subsystem references, and product designs (`docs/product/`). |
 
 ## Commands
 

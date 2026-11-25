@@ -9,3 +9,11 @@ the rule.
 `POST /api/settings` wrote the body without `Settings.Check` (abc1234).
 Rule: every write route checks through the package that owns the file.
 -->
+
+## 2026-11-25: a double-click on the window top did not zoom
+`InvisibleTitleBarHeight` made the top strip start a native drag on the first
+click, so the second click never reached Wails' zoom. The logo sat 84px from
+the left, inside the traffic lights on a Mac with the larger title-bar buttons.
+Rule: the page's header is the drag region (`--wails-draggable`); do not add
+a native invisible title-bar strip beside it. Keep the brand at the same inset
+as magpie (96px, level with the lights).

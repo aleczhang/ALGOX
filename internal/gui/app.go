@@ -35,18 +35,25 @@ func Run(version string) error {
 	page.Start()
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     "ALGOX",
-		Width:     1100,
-		Height:    720,
-		MinWidth:  720,
-		MinHeight: 480,
-		Mac: application.MacWindow{
-			InvisibleTitleBarHeight: 46,
-			Backdrop:                application.MacBackdropNormal,
-			TitleBar:                application.MacTitleBarHiddenInset,
-		},
+		Title:            "ALGOX",
+		Width:            1100,
+		Height:           720,
+		MinWidth:         720,
+		MinHeight:        480,
+		Mac:              macWindow(),
 		BackgroundColour: application.NewRGB(244, 244, 246),
 		URL:              "/",
 	})
 	return app.Run()
+}
+
+// macWindow is the desktop window's Mac chrome. No InvisibleTitleBarHeight:
+// that strip drags on the first click of a double-click, so the window never
+// zooms. The sidebar's top and the header are the drag region instead
+// (--wails-draggable on the page), and Wails zooms on a double-click there.
+func macWindow() application.MacWindow {
+	return application.MacWindow{
+		Backdrop: application.MacBackdropNormal,
+		TitleBar: application.MacTitleBarHiddenInset,
+	}
 }
