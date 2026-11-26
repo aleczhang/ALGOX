@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"testing"
@@ -145,43 +146,55 @@ func TestBackupCopiesTheDatabase(t *testing.T) {
 	}
 }
 
-// v1 makes a database at schema version 1 with a little data, as algox
-// before the eight-level scale left it.
-func v1(t *testing.T) (*Store, string) {
+// v1 makes a database at schema version 1, as algox before the eight-level
+// scale left it: only 001's tables, with a little data.
+func v1(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), FileName)
-	s, err := Open(path)
+	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Only 001's tables, at version 1: the v2 rows are inserted here under
-	// the old seven levels.
-	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title, diff_raw, diff_level) VALUES
-		(1, 'codeforces', '4A', 'Watermelon', '1600', 4),
-		(2, 'atcoder', 'abc350_d', 'New Friends', '735', 2),
-		(3, 'luogu', 'P3372', '线段树 1', '普及+/提高', 4),
-		(4, 'codeforces', '1A', 'Theatre Square', NULL, 5),
-		(5, 'luogu', 'P1048', '采药', '普及−', 2)`)
-	exec(t, s, `INSERT INTO tag (id, name) VALUES (1, 'math')`)
-	exec(t, s, `INSERT INTO problem_tag VALUES (1, 1)`)
-	exec(t, s, `INSERT INTO submission (platform_id, remote_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', '7', 1, 100, 'AC', 'api')`)
-	exec(t, s, `INSERT INTO review (problem_id, updated_at) VALUES (1, 5)`)
-	exec(t, s, `INSERT INTO review_cause VALUES (1, 'overflow')`)
-	exec(t, s, "PRAGMA foreign_keys = OFF")
-	exec(t, s, "PRAGMA user_version = 1")
-	s.Close()
-	return nil, path
+	defer db.Close()
+	body, err := migrationFS.ReadFile("migrations/001_init.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{string(body),
+		`INSERT INTO platform (id, name, builtin, base_url) VALUES
+			('codeforces', 'Codeforces', 1, 'https://codeforces.com'),
+			('atcoder', 'AtCoder', 1, 'https://atcoder.jp'),
+			('luogu', '洛谷', 1, 'https://www.luogu.com.cn')`,
+		`INSERT INTO problem (id, platform_id, pid, title, diff_raw, diff_level) VALUES
+			(1, 'codeforces', '4A', 'Watermelon', '1600', 4),
+			(2, 'atcoder', 'abc350_d', 'New Friends', '735', 2),
+			(3, 'luogu', 'P3372', '线段树 1', '普及+/提高', 4),
+			(4, 'codeforces', '1A', 'Theatre Square', NULL, 5),
+			(5, 'luogu', 'P1048', '采药', '普及−', 2)`,
+		`INSERT INTO tag (id, name) VALUES (1, 'math')`,
+		`INSERT INTO problem_tag VALUES (1, 1)`,
+		`INSERT INTO submission (platform_id, remote_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', '7', 1, 100, 'AC', 'api')`,
+		`INSERT INTO review (problem_id, updated_at) VALUES (1, 5)`,
+		`INSERT INTO review_cause VALUES (1, 'overflow')`,
+		`PRAGMA user_version = 1`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%.60s…: %v", q, err)
+		}
+	}
+	return path
 }
 
 func TestMigrationRemapsLevelsAndKeepsRows(t *testing.T) {
-	_, path := v1(t)
-	s, err := Open(path) // migrates 1 -> 2
+	path := v1(t)
+	s, err := Open(path) // migrates 1 -> 2 -> 3
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if v, _ := s.Version(); v != 2 {
-		t.Fatalf("version %d, want 2", v)
+	ms, _ := migrations()
+	if v, _ := s.Version(); v != len(ms) {
+		t.Fatalf("version %d, want %d", v, len(ms))
 	}
 	want := map[int64]int{1: 5, 2: 3, 3: 5, 4: 6, 5: 2}
 	for id, level := range want {
