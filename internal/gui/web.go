@@ -29,8 +29,13 @@ func ServeWeb(version, host string, port int, key string) error {
 			fmt.Println("          ", Link(a, port, key))
 		}
 	}
+	data := OpenData()
+	defer data.Close()
+	if data.Problem != "" {
+		fmt.Println("ALGOX web: the data can't be used:", data.Problem)
+	}
 	srv := &http.Server{
-		Handler:           newWebGuard(key, port, NewHandler(version, true, nil)),
+		Handler:           newWebGuard(key, port, NewHandler(version, true, nil, data)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	return srv.Serve(ln)

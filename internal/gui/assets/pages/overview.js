@@ -11,26 +11,26 @@ App.page({
     const stat = (k, v, d) => h("div", { class: "card stat" }, h("div", { class: "k" }, t(k)), h("div", { class: "v" }, v), d ? h("div", { class: "d" }, t(d)) : "");
 
     el.append(
-      ui.mockNote(),
+      ui.dataNote(),
       h("div", { class: "cards four" },
         stat("Problems", o.total),
         stat("Accepted", o.accepted),
-        stat("To review", o.pending.length, "Not accepted, and no cause yet"),
+        stat("To review", o.pendingCount, "Not accepted, and no cause yet"),
         stat("Submissions, 30 days", o.recentSubs)),
       h("div", { class: "sec" }, t("To review")));
 
     const todo = h("div", { class: "card rows" });
     if (!o.pending.length) todo.append(h("div", { class: "note" }, t("Nothing to review. Every problem not accepted has a cause.")));
-    for (const r of o.pending.slice(0, 8)) {
+    for (const r of o.pending) {
       todo.append(h("button", { type: "button", class: "row link-row", onclick: () => ui.openProblem(r.id) },
         h("div", { class: "l" },
           h("div", { class: "n" }, h("span", { class: "pid" }, r.pid), " ", r.title),
           h("div", { class: "d" }, r.platform.name, " · ", ui.ago(r.last_at), " · ", t("{n} submissions").replace("{n}", r.attempts))),
         h("div", { class: "r" }, ui.status(r.status), h("span", { class: "chev", "aria-hidden": "true" }, "›"))));
     }
-    if (o.pending.length > 8) {
+    if (o.pendingCount > o.pending.length) {
       todo.append(h("button", { type: "button", class: "row link-row", onclick: () => { App.ui.pendingOnly = true; App.show("problems"); } },
-        h("div", { class: "l" }, h("div", { class: "n accent" }, t("All {n} to review").replace("{n}", o.pending.length)))));
+        h("div", { class: "l" }, h("div", { class: "n accent" }, t("All {n} to review").replace("{n}", o.pendingCount)))));
     }
     el.append(todo);
 

@@ -24,8 +24,9 @@ a bug finds such a mistake.
 | `main.go` | Where the binary starts; calls `internal/cli.Main`. Nothing else. |
 | `internal/cli` | The commands: `algox` / `algox app` (desktop), `algox web`, `algox version`. |
 | `internal/gui` | The Wails app (`app.go`), the page's handler and JSON API (`api.go`), Browser access (`apppage.go`, `guard.go`), `algox web` (`web.go`). |
-| `internal/gui/assets` | The page: plain HTML/CSS/JS, embedded, no bundler. `pages/` holds one script per page; `store.js` is the pages' data (mock for now). |
+| `internal/gui/assets` | The page: plain HTML/CSS/JS, embedded, no bundler. `pages/` holds one script per page; `store.js` is the pages' data, through `/api/*`. |
 | `internal/settings` | `settings.json`. |
+| `internal/seed` | `algox seed`: demo data in a folder of its own, never the real data folder. |
 | `internal/store` | `algox.db` (SQLite): tables in `migrations/`, the only code that opens the file. |
 | `internal/appdir` | algox's data folder and atomic file writes. |
 | `build/` | Wails packaging per platform (icons, manifests, installers). |
@@ -38,6 +39,8 @@ go test ./...                    # every test
 go build -o bin/algox.exe .      # the desktop app (Windows)
 go build -tags nogui -o bin/algox .   # no desktop: `algox web` only
 ./bin/algox web --port 18420     # the page in a browser
+./bin/algox seed                 # demo data in <temp>/algox-demo; prints how to open it
+./bin/algox seed --clear         # remove that demo algox.db
 wails3 dev                       # desktop app, rebuilt on change
 wails3 package                   # installer for this OS
 ```

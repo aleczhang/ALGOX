@@ -20,8 +20,10 @@ func Run(version string) error {
 	// to it is picked up by dev mode's rebuild instead.
 	os.Unsetenv("FRONTEND_DEVSERVER_URL")
 
-	page := NewAppPage(NewHandler(version, true, nil))
-	window := NewHandler(version, false, page)
+	data := OpenData()
+	defer data.Close()
+	page := NewAppPage(NewHandler(version, true, nil, data))
+	window := NewHandler(version, false, page, data)
 
 	app := application.New(application.Options{
 		Name:        "ALGOX",

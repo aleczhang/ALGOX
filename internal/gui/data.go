@@ -1,0 +1,225 @@
+package gui
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"algox/internal/appdir"
+	"algox/internal/store"
+)
+
+// Data is algox.db for the page's data routes. Store is nil when the file
+// couldn't be opened; Problem then says why, the page shows it, and the
+// data routes answer 503 while Settings keeps working.
+type Data struct {
+	Store   *store.Store
+	Problem string
+}
+
+// OpenData opens algox.db in algox's data folder.
+func OpenData() Data {
+	path, err := appdir.File(store.FileName)
+	if err != nil {
+		return Data{Problem: err.Error()}
+	}
+	s, err := store.Open(path)
+	if err != nil {
+		return Data{Problem: err.Error()}
+	}
+	return Data{Store: s}
+}
+
+// Close closes the database, if it is open.
+func (d Data) Close() {
+	if d.Store != nil {
+		d.Store.Close()
+	}
+}
+
+// dataRoutes are the routes of assets/store.js, on the window's handler
+// and a browser's alike.
+func (h *Handler) dataRoutes() {
+	get := func(path string, fn func(*store.Store, *http.Request) (any, error)) {
+		h.mux.HandleFunc("GET "+path, h.withStore(http.StatusInternalServerError, fn))
+	}
+	post := func(path string, fn func(*store.Store, *http.Request) (any, error)) {
+		h.mux.HandleFunc("POST "+path, h.withStore(http.StatusBadRequest, fn))
+	}
+	get("/api/platforms", func(s *store.Store, _ *http.Request) (any, error) { return s.Platforms() })
+	post("/api/platforms", addPlatform)
+	get("/api/problems", problems)
+	get("/api/problems/{id}", func(s *store.Store, r *http.Request) (any, error) {
+		id, err := pathID(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.Problem(id)
+	})
+	post("/api/problems/{id}/review", saveReview)
+	get("/api/overview", func(s *store.Store, _ *http.Request) (any, error) { return s.Overview(time.Now().Unix()) })
+	get("/api/accounts", func(s *store.Store, _ *http.Request) (any, error) { return s.Accounts() })
+	post("/api/accounts", setAccount)
+	get("/api/imports", func(s *store.Store, _ *http.Request) (any, error) { return s.Imports() })
+	post("/api/import/paste", importPaste)
+	post("/api/import/manual", addManual)
+}
+
+// badRequest marks an error in what the page sent.
+type badRequest struct{ error }
+
+func (e badRequest) Unwrap() error { return e.error }
+
+// withStore answers fn's value as JSON. An error is 404 for a missing id,
+// 400 for a bad request, else code; with no database every route is 503.
+func (h *Handler) withStore(code int, fn func(*store.Store, *http.Request) (any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if h.Data.Store == nil {
+			http.Error(w, "the data can't be used: "+h.Data.Problem, http.StatusServiceUnavailable)
+			return
+		}
+		v, err := fn(h.Data.Store, r)
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			http.Error(w, err.Error(), http.StatusNotFound)
+		case errors.As(err, new(badRequest)):
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		case err != nil:
+			http.Error(w, err.Error(), code)
+		default:
+			writeJSON(w, v)
+		}
+	}
+}
+
+// decode reads a POST's JSON body into v.
+func decode(r *http.Request, v any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 8<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return badRequest{err}
+	}
+	return nil
+}
+
+func pathID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, badRequest{errors.New("bad problem id")}
+	}
+	return id, nil
+}
+
+func problems(s *store.Store, r *http.Request) (any, error) {
+	q := r.URL.Query()
+	return s.Problems(store.Filter{Q: q.Get("q"), Platform: q.Get("platform"), Status: q.Get("status"), Pending: q.Get("pending") == "1"})
+}
+
+func saveReview(s *store.Store, r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var in store.ReviewInput
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	return s.SaveReview(id, in, time.Now().Unix())
+}
+
+func addPlatform(s *store.Store, r *http.Request) (any, error) {
+	var in struct {
+		Name    string `json:"name"`
+		Engine  string `json:"engine"`
+		BaseURL string `json:"base_url"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	return s.AddPlatform(in.Name, in.Engine, in.BaseURL)
+}
+
+func setAccount(s *store.Store, r *http.Request) (any, error) {
+	var in struct {
+		Platform string `json:"platform"`
+		Handle   string `json:"handle"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if _, err := s.SetAccount(in.Platform, in.Handle); err != nil {
+		return nil, err
+	}
+	return s.Accounts()
+}
+
+// runImport records one quick import: begun and finished at once.
+func runImport(s *store.Store, kind, platform string, b store.Batch) (*store.ImportResult, error) {
+	now := time.Now().Unix()
+	run, err := s.BeginImport(kind, platform, nil, now)
+	if err != nil {
+		return nil, err
+	}
+	return s.FinishImport(run, b, now)
+}
+
+// pasteRow is one row the page parsed from a pasted table.
+type pasteRow struct {
+	PID         string   `json:"pid"`
+	Title       string   `json:"title"`
+	Verdict     string   `json:"verdict"`
+	VerdictRaw  string   `json:"verdict_raw"`
+	SubmittedAt int64    `json:"submitted_at"`
+	Score       *float64 `json:"score"`
+}
+
+func importPaste(s *store.Store, r *http.Request) (any, error) {
+	var in struct {
+		Platform string     `json:"platform"`
+		Rows     []pasteRow `json:"rows"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	var b store.Batch
+	seen := map[string]bool{}
+	for _, row := range in.Rows {
+		if !seen[row.PID] {
+			seen[row.PID] = true
+			b.Problems = append(b.Problems, store.ProblemIn{PID: row.PID, Title: row.Title})
+		}
+		b.Submissions = append(b.Submissions, store.SubmissionIn{PID: row.PID, SubmittedAt: row.SubmittedAt,
+			Verdict: row.Verdict, VerdictRaw: row.VerdictRaw, Score: row.Score, Source: "paste"})
+	}
+	return runImport(s, "paste", in.Platform, b)
+}
+
+// addManual adds one problem, or one submission to a problem already
+// there, and answers the problem's id.
+func addManual(s *store.Store, r *http.Request) (any, error) {
+	var in struct {
+		Platform string   `json:"platform"`
+		PID      string   `json:"pid"`
+		Title    string   `json:"title"`
+		URL      string   `json:"url"`
+		Verdict  string   `json:"verdict"`
+		Score    *float64 `json:"score"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if in.Platform == "" || in.PID == "" {
+		return nil, badRequest{errors.New("platform and problem id are needed")}
+	}
+	b := store.Batch{
+		Problems:    []store.ProblemIn{{PID: in.PID, Title: in.Title, URL: in.URL}},
+		Submissions: []store.SubmissionIn{{PID: in.PID, SubmittedAt: time.Now().Unix(), Verdict: in.Verdict, Score: in.Score, Source: "manual"}},
+	}
+	if _, err := runImport(s, "manual", in.Platform, b); err != nil {
+		return nil, err
+	}
+	id, err := s.ProblemID(in.Platform, in.PID)
+	return map[string]int64{"id": id}, err
+}

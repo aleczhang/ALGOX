@@ -49,7 +49,7 @@
         h("div", { class: "foot" }, t("{n} problems").replace("{n}", rows.length)));
     }
 
-    el.append(ui.mockNote(), top, body);
+    el.append(ui.dataNote(), top, body);
     redraw();
   }
 
@@ -81,7 +81,7 @@
     }
 
     el.append(
-      ui.mockNote(),
+      ui.dataNote(),
       h("div", { class: "head" },
         h("button", { type: "button", class: "btn", onclick: back }, "‹ ", t("Back")),
         h("div", { class: "grow" }),

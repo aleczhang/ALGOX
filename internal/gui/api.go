@@ -30,15 +30,18 @@ type Handler struct {
 	// Its routes are on the app's window only, so a browser can neither read
 	// the key nor turn the page off under itself.
 	Page *AppPage
+	// Data is algox.db, or why it couldn't be opened.
+	Data Data
 
 	mux *http.ServeMux
 }
 
 // NewHandler builds the routes.
-func NewHandler(version string, web bool, page *AppPage) *Handler {
-	h := &Handler{Version: version, Web: web, Page: page, mux: http.NewServeMux()}
+func NewHandler(version string, web bool, page *AppPage, data Data) *Handler {
+	h := &Handler{Version: version, Web: web, Page: page, Data: data, mux: http.NewServeMux()}
 	h.mux.HandleFunc("GET /api/state", h.state)
 	h.mux.HandleFunc("POST /api/settings", h.saveSettings)
+	h.dataRoutes()
 	if !web && page != nil {
 		h.mux.HandleFunc("GET /api/web-page", h.webPage)
 		h.mux.HandleFunc("POST /api/web-page", h.setWebPage)
@@ -55,11 +58,13 @@ type stateJSON struct {
 	Settings settings.Settings `json:"settings"`
 	// Problem says why settings.json couldn't be read, when it couldn't.
 	Problem string `json:"problem,omitempty"`
+	// DataProblem says why algox.db couldn't be opened, when it couldn't.
+	DataProblem string `json:"dataProblem,omitempty"`
 }
 
 func (h *Handler) stateNow() stateJSON {
 	s, err := settings.Load()
-	st := stateJSON{Version: h.Version, Web: h.Web, Settings: s}
+	st := stateJSON{Version: h.Version, Web: h.Web, Settings: s, DataProblem: h.Data.Problem}
 	if err != nil {
 		st.Problem = err.Error()
 	}

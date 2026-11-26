@@ -466,3 +466,13 @@ func (s *Store) Overview(now int64) (*Overview, error) {
 	}
 	return o, nil
 }
+
+// ProblemID answers the id of a platform's problem.
+func (s *Store) ProblemID(platformID, pid string) (int64, error) {
+	var id int64
+	err := s.db.QueryRow("SELECT id FROM problem WHERE platform_id = ? AND pid = ?", platformID, pid).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return id, err
+}

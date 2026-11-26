@@ -1,5 +1,5 @@
 // Small pieces the practice pages share: dates, a problem's status and
-// verdicts, the mock-data banner, chips, and opening a problem from another
+// verdicts, the banner when the data can't be used, chips, and opening a problem from another
 // page.
 (function () {
   const { h } = App;
@@ -53,9 +53,10 @@
       return box;
     },
 
-    // mockNote says the page shows made-up data.
-    mockNote() {
-      return Store.mock ? h("div", { class: "banner" }, h("span", { class: "dot warn" }), t("Showing mock data. Changes are lost when the page reloads.")) : "";
+    // dataNote says why algox.db can't be used, when it can't.
+    dataNote() {
+      const why = App.state && App.state.dataProblem;
+      return why ? h("div", { class: "banner" }, h("span", { class: "dot bad" }), t("The data can't be used: {e}").replace("{e}", why)) : "";
     },
 
     // openProblem shows a problem's detail on the Problems page.

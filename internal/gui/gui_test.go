@@ -19,7 +19,7 @@ func home(t *testing.T) string {
 }
 
 func TestGuardLetsInOnlyWithTheKey(t *testing.T) {
-	g := newWebGuard("secret", 1234, NewHandler("t", true, nil))
+	g := newWebGuard("secret", 1234, NewHandler("t", true, nil, Data{}))
 
 	// no key, a wrong key
 	for _, path := range []string{"/", "/api/state", "/?k=nope"} {
@@ -67,11 +67,11 @@ func TestGuardLetsInOnlyWithTheKey(t *testing.T) {
 
 func TestWebPageRoutesAreOnTheWindowOnly(t *testing.T) {
 	home(t)
-	page := NewAppPage(NewHandler("t", true, nil))
+	page := NewAppPage(NewHandler("t", true, nil, Data{}))
 	for _, tc := range []struct {
 		h    http.Handler
 		want int
-	}{{NewHandler("t", false, page), 200}, {NewHandler("t", true, page), 404}} {
+	}{{NewHandler("t", false, page, Data{}), 200}, {NewHandler("t", true, page, Data{}), 404}} {
 		w := httptest.NewRecorder()
 		tc.h.ServeHTTP(w, httptest.NewRequest("GET", "/api/web-page", nil))
 		// a browser's handler has no such route: the file server finds no file
@@ -92,7 +92,7 @@ func freePort(t *testing.T) int {
 
 func TestAppPageServesWithItsKeyAndTurnsOff(t *testing.T) {
 	dir := home(t)
-	p := NewAppPage(NewHandler("t", true, nil))
+	p := NewAppPage(NewHandler("t", true, nil, Data{}))
 	p.Start()
 	defer p.Stop()
 	port := freePort(t)

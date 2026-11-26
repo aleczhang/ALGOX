@@ -5,8 +5,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 
 	"algox/internal/gui"
+	"algox/internal/seed"
 )
 
 const usage = `ALGOX
@@ -15,6 +17,7 @@ Usage:
   algox              open the desktop app
   algox app          open the desktop app
   algox web [flags]  serve the page to a browser, with no desktop app
+  algox seed [flags] write demo data to a folder of its own (not your data)
   algox version      print the version
 
 Flags of web:
@@ -38,12 +41,16 @@ func run(version string, args []string) error {
 		return gui.Run(version)
 	case "web":
 		return web(version, args)
+	case "seed":
+		return seedCmd(args)
 	case "version", "-v", "--version":
 		fmt.Println(version)
 		return nil
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 		webFlags().PrintDefaults()
+		fmt.Print("\nFlags of seed:\n")
+		seedFlags().fs.PrintDefaults()
 		return nil
 	}
 	return fmt.Errorf("unknown command %q; see `algox help`", cmd)
@@ -73,4 +80,45 @@ func web(version string, args []string) error {
 	}
 	// ALGOX_WEB_KEY keeps one key across runs, for a service.
 	return gui.ServeWeb(version, *o.host, *o.port, os.Getenv("ALGOX_WEB_KEY"))
+}
+
+type seedOpts struct {
+	fs    *flag.FlagSet
+	dir   *string
+	clear *bool
+}
+
+func seedFlags() seedOpts {
+	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
+	return seedOpts{
+		fs:    fs,
+		dir:   fs.String("dir", seed.DefaultDir(), "folder for the demo algox.db; never algox's real data folder"),
+		clear: fs.Bool("clear", false, "remove the demo algox.db from the folder instead"),
+	}
+}
+
+// seedCmd writes demo data to its own folder, or clears it.
+func seedCmd(args []string) error {
+	o := seedFlags()
+	if err := o.fs.Parse(args); err != nil {
+		return err
+	}
+	if *o.clear {
+		gone, err := seed.Clear(*o.dir)
+		for _, p := range gone {
+			fmt.Println("removed", p)
+		}
+		if err == nil && len(gone) == 0 {
+			fmt.Println("no demo data in", *o.dir)
+		}
+		return err
+	}
+	path, err := seed.Seed(*o.dir, time.Now().Unix())
+	if err != nil {
+		return err
+	}
+	fmt.Println("demo data written to", path)
+	fmt.Printf("open it with:  ALGOX_HOME=%q algox web\n", *o.dir)
+	fmt.Printf("remove it with: algox seed --clear --dir %q\n", *o.dir)
+	return nil
 }

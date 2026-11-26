@@ -2,7 +2,7 @@
 // has no API, one problem added by hand, and the log of past imports.
 (function () {
   // The paste box keeps its text and columns while the page redraws.
-  const paste = { platform: "custom-1", text: "", cols: ["pid", "title", "verdict", "time"] };
+  const paste = { platform: "", newName: "", text: "", cols: ["pid", "title", "verdict", "time"] };
   const FIELDS = [["", "Skip"], ["pid", "Problem id"], ["title", "Title"], ["verdict", "Verdict"], ["time", "Time"]];
 
   App.page({
@@ -17,11 +17,12 @@
         h("div", { class: "l" }, h("div", { class: "n" }, n), d && h("div", { class: "d" }, d)), h("div", { class: "r" }, right));
       const run = fn => async () => { try { await fn(); } catch (e) { App.toast(e.message); } };
 
-      el.append(ui.mockNote(), h("div", { class: "sec" }, t("Accounts")));
+      el.append(ui.dataNote(), h("div", { class: "sec" }, t("Accounts")));
       const box = h("div", { class: "card rows" });
       for (const id of ["codeforces", "atcoder"]) {
         const p = platforms.find(x => x.id === id);
-        const a = accounts.find(x => x.platform_id === id);
+        // P0 shows one account a platform: the newest.
+        const a = accounts.filter(x => x.platform.id === id).at(-1);
         const handle = h("input", { class: "field wide", value: a ? a.handle : "", placeholder: t("Handle"), "aria-label": t("Handle") });
         const ok = !a || !a.last || a.last.result === "ok";
         box.append(row(p.name,
@@ -29,7 +30,8 @@
             : t("Enter a handle to import every past submission"),
           [handle,
             h("button", { type: "button", class: "btn", onclick: run(async () => { await Store.setAccount(id, handle.value); App.toast(t("Saved")); App.render(); }) }, t("Save")),
-            a ? h("button", { type: "button", class: "btn primary", onclick: run(async () => { await Store.sync(a.id); App.toast(t("No new submissions")); App.render(); }) }, t("Sync")) : ""]));
+            // Syncing comes in the next stage; the button says so meanwhile.
+            a ? h("button", { type: "button", class: "btn primary", disabled: true, title: t("Sync is not ready yet") }, t("Sync")) : ""]));
       }
       box.append(row(platforms.find(x => x.id === "luogu").name, t("How to import from Luogu is not decided yet. Add its problems by hand for now."),
         h("span", { class: "dot warn" })));
@@ -38,6 +40,15 @@
       // paste: a table copied from an OJ's submissions page
       el.append(h("div", { class: "sec" }, t("Paste from an OJ")));
       const custom = platforms.filter(p => !p.builtin);
+      if (!custom.some(p => p.id === paste.platform)) paste.platform = custom.length ? custom[0].id : "";
+      const newName = h("input", { class: "field wide", value: paste.newName, placeholder: t("New platform"), "aria-label": t("New platform") });
+      newName.addEventListener("input", () => { paste.newName = newName.value; });
+      const addPlatform = h("button", { type: "button", class: "btn", onclick: run(async () => {
+        const p = await Store.addPlatform(newName.value);
+        paste.platform = p.id;
+        paste.newName = "";
+        App.render();
+      }) }, t("Add"));
       const text = h("textarea", { class: "area code", rows: "5", spellcheck: "false", placeholder: t("Copy the table on the OJ's submissions page and paste it here") }, paste.text);
       const cols = h("div", { class: "cols" });
       const preview = h("div");
@@ -59,11 +70,12 @@
       text.addEventListener("input", drawPaste);
       const sample = "1005\t树的直径\tAccepted\t2026-05-02 19:20\n1006\t拓扑排序\tWrong Answer\t2026-05-02 20:05";
       el.append(h("div", { class: "card rows" },
-        row(t("Platform"), null, custom.length ? App.seg(custom.map(p => [p.id, p.name]), paste.platform, v => { paste.platform = v; App.render(); }) : h("span", { class: "muted" }, "—")),
+        row(t("Platform"), null, [custom.length ? App.seg(custom.map(p => [p.id, p.name]), paste.platform, v => { paste.platform = v; App.render(); }) : "", newName, addPlatform]),
         h("div", { class: "row col" }, text, cols, preview),
         h("div", { class: "row end" },
           h("button", { type: "button", class: "btn", onclick: () => { text.value = sample; drawPaste(); } }, t("Try a sample")),
           h("button", { type: "button", class: "btn primary", onclick: run(async () => {
+            if (!paste.platform) throw new Error(t("Add a platform for this OJ first"));
             if (!preview.rows || !preview.rows.length) throw new Error(t("Nothing to import: no row has a problem id"));
             const r = await Store.importPaste(paste.platform, preview.rows);
             paste.text = "";
@@ -102,7 +114,7 @@
           h("thead", null, h("tr", null, ["Started", "Platform", "Kind", "Fetched", "Added", "Result"].map(c => h("th", null, t(c))))),
           h("tbody", null, runs.map(r => h("tr", null,
             h("td", { class: "num" }, ui.date(r.started_at)),
-            h("td", null, r.platform.name, r.account ? h("span", { class: "muted" }, " · " + r.account.handle) : ""),
+            h("td", null, r.platform.name, r.handle ? h("span", { class: "muted" }, " · " + r.handle) : ""),
             h("td", { class: "muted" }, t({ sync: "Sync", paste: "Paste", manual: "Manual" }[r.kind])),
             h("td", { class: "num" }, r.fetched),
             h("td", { class: "num" }, r.added),

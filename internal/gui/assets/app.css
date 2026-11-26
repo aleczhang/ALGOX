@@ -152,6 +152,7 @@ body.mac.window .top { height: 50px; padding-top: 2px; }
 .btn:hover { background: var(--pill-hover); }
 .btn.primary { background: var(--accent); color: var(--accent-fg); }
 .btn.primary:hover { filter: brightness(1.06); }
+.btn:disabled { opacity: .45; cursor: default; filter: none; }
 .field { width: 90px; height: 28px; padding: 0 8px; border-radius: 7px; border: .5px solid var(--line); background: var(--card); font-variant-numeric: tabular-nums; }
 .link { display: flex; align-items: center; gap: 8px; padding: 6px 16px; }
 .link code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--code); color: var(--fg-2); user-select: text; -webkit-user-select: text; }

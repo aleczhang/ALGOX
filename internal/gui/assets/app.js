@@ -71,7 +71,14 @@
       document.title = "ALGOX · " + t(p.title);
       const el = document.getElementById("page");
       el.replaceChildren();
-      p.render(el);
+      // A page whose data can't be fetched says why instead of staying blank.
+      Promise.resolve(p.render(el)).catch(e => {
+        if (App.view !== p.id) return;
+        // With no database the banner already says why; don't say it twice.
+        const note = App.state.dataProblem && App.ui ? App.ui.dataNote()
+          : App.h("div", { class: "banner" }, App.h("span", { class: "dot bad" }), t("This page couldn't load: {e}").replace("{e}", e.message));
+        el.replaceChildren(note);
+      });
     },
 
     async start() {
