@@ -10,6 +10,16 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-11-26: the Mac app's top bars dragged nothing and a double-click did not zoom
+The bars carried `--wails-draggable: drag`, but the page never loaded
+`/wails/runtime.js`, and that script is the only thing that reads the
+property: it sends `wails:drag` and `wails:drag:doubleclick`, which Wails
+needs to start the drag and to zoom. So the bars were drawn and inert. It
+looked right in a browser, where there is no window to drag at all.
+Rule: a CSS property that Wails acts on is a request, not a behaviour; check
+that the script which carries the request out is loaded, and check the app's
+own window, not only a browser.
+
 ## 2026-11-26: the detail page's "Open on Luogu" did nothing in the Mac app
 The link was `<a target="_blank">`. A WKWebView has no window to open one in:
 Wails implements `runOpenPanel` and the camera prompt but not

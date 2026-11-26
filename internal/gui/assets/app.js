@@ -103,6 +103,7 @@
       App.state = await App.api("/api/state");
       document.body.classList.toggle("web", App.state.web);
       document.body.classList.toggle("window", !App.state.web);
+      if (!App.state.web) loadRuntime();
       App.applyPrefs();
       window.addEventListener("hashchange", () => App.show(location.hash.slice(2)));
       let first = location.hash.slice(2);
@@ -110,6 +111,19 @@
       App.show(first);
     },
   };
+
+  // loadRuntime brings in Wails' own script, the only reader of
+  // --wails-draggable: it starts the window drag from the bars that declare
+  // one, and turns a double-click there into the window's zoom. Without it
+  // those bars are drawn but inert. Only the window loads it: a browser has
+  // no window to drag and no /wails/runtime.js to load.
+  function loadRuntime() {
+    const s = document.createElement("script");
+    s.type = "module";
+    s.src = "/wails/runtime.js";
+    s.onerror = () => console.error("algox: the Wails runtime did not load, so the bars cannot drag the window");
+    document.head.append(s);
+  }
 
   function navButton(p) {
     return App.h("button", {
