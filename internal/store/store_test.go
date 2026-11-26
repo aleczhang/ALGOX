@@ -1,0 +1,146 @@
+package store
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func open(t *testing.T) (*Store, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), FileName)
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s, path
+}
+
+func exec(t *testing.T, s *Store, q string, args ...any) {
+	t.Helper()
+	if _, err := s.db.Exec(q, args...); err != nil {
+		t.Fatalf("%s: %v", q, err)
+	}
+}
+
+func count(t *testing.T, s *Store, q string) int {
+	t.Helper()
+	var n int
+	if err := s.db.QueryRow(q).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestOpenMakesTablesAndBuiltins(t *testing.T) {
+	s, path := open(t)
+	ms, _ := migrations()
+	if v, _ := s.Version(); v != len(ms) {
+		t.Fatalf("version %d, want %d", v, len(ms))
+	}
+	if n := count(t, s, "SELECT count(*) FROM platform WHERE builtin = 1"); n != 3 {
+		t.Fatalf("%d built-in platforms, want 3", n)
+	}
+	// Opening again changes nothing and doesn't fail.
+	s.Close()
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if n := count(t, s2, "SELECT count(*) FROM platform"); n != 3 {
+		t.Fatalf("%d platforms after reopen, want 3", n)
+	}
+}
+
+func TestForeignKeysAreOn(t *testing.T) {
+	s, _ := open(t)
+	if _, err := s.db.Exec(`INSERT INTO account (platform_id, handle) VALUES ('nope', 'x')`); err == nil {
+		t.Fatal("account on a missing platform was accepted")
+	}
+	exec(t, s, `INSERT INTO problem (platform_id, pid, title) VALUES ('codeforces', '4A', 'Watermelon')`)
+	exec(t, s, `INSERT INTO submission (platform_id, remote_id, problem_id, submitted_at, verdict, source)
+		VALUES ('codeforces', '1', 1, 100, 'AC', 'api')`)
+	exec(t, s, `DELETE FROM problem WHERE id = 1`)
+	if n := count(t, s, "SELECT count(*) FROM submission"); n != 0 {
+		t.Fatal("deleting a problem kept its submissions")
+	}
+}
+
+func TestSubmissionsAreDeduplicated(t *testing.T) {
+	s, _ := open(t)
+	exec(t, s, `INSERT INTO problem (platform_id, pid, title) VALUES ('codeforces', '4A', 'Watermelon')`)
+	ins := `INSERT OR IGNORE INTO submission (platform_id, remote_id, problem_id, submitted_at, verdict, source)
+		VALUES ('codeforces', ?, 1, ?, ?, 'paste')`
+	exec(t, s, ins, "77", 100, "WA")
+	exec(t, s, ins, "77", 200, "AC") // same remote id
+	exec(t, s, ins, nil, 300, "WA")
+	exec(t, s, ins, nil, 300, "WA") // no id: same time and verdict
+	exec(t, s, ins, nil, 300, "AC") // no id: another verdict is another submission
+	if n := count(t, s, "SELECT count(*) FROM submission"); n != 3 {
+		t.Fatalf("%d submissions, want 3", n)
+	}
+}
+
+func TestChecksRejectUnknownValues(t *testing.T) {
+	s, _ := open(t)
+	exec(t, s, `INSERT INTO problem (platform_id, pid, title) VALUES ('codeforces', '4A', 'Watermelon')`)
+	exec(t, s, `INSERT INTO review (problem_id, updated_at) VALUES (1, 0)`)
+	bad := []string{
+		`INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', 1, 0, 'OK', 'api')`,
+		`INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', 1, 0, 'AC', 'web')`,
+		`UPDATE review SET status = 'done' WHERE problem_id = 1`,
+		`INSERT INTO review_cause (problem_id, cause) VALUES (1, 'tired')`,
+		`INSERT INTO problem (platform_id, pid, title, diff_level) VALUES ('codeforces', '1A', 'x', 8)`,
+		`INSERT INTO import_run (platform_id, kind, started_at, result) VALUES ('codeforces', 'seed', 0, 'ok')`,
+	}
+	for _, q := range bad {
+		if _, err := s.db.Exec(q); err == nil {
+			t.Errorf("accepted: %s", q)
+		}
+	}
+}
+
+func TestRunningImportFailsOnOpen(t *testing.T) {
+	s, path := open(t)
+	exec(t, s, `INSERT INTO import_run (platform_id, kind, started_at, result) VALUES ('codeforces', 'sync', 0, 'running')`)
+	s.Close()
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if n := count(t, s2, "SELECT count(*) FROM import_run WHERE result = 'failed' AND finished_at IS NOT NULL"); n != 1 {
+		t.Fatal("a running import was not marked failed")
+	}
+}
+
+func TestNewerSchemaIsRefused(t *testing.T) {
+	s, path := open(t)
+	exec(t, s, "PRAGMA user_version = 999")
+	s.Close()
+	if s2, err := Open(path); err == nil {
+		s2.Close()
+		t.Fatal("opened a database newer than this algox")
+	}
+}
+
+func TestBackupCopiesTheDatabase(t *testing.T) {
+	s, path := open(t)
+	exec(t, s, `INSERT INTO problem (platform_id, pid, title) VALUES ('codeforces', '4A', 'Watermelon')`)
+	if err := s.backup(path, 1); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Open(path + ".bak-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if n := count(t, b, "SELECT count(*) FROM problem"); n != 1 {
+		t.Fatal("backup is missing the problem")
+	}
+	if fi, _ := os.Stat(path + ".bak-1"); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("backup mode %v, want 0600", fi.Mode().Perm())
+	}
+}

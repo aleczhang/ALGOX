@@ -26,6 +26,7 @@ a bug finds such a mistake.
 | `internal/gui` | The Wails app (`app.go`), the page's handler and JSON API (`api.go`), Browser access (`apppage.go`, `guard.go`), `algox web` (`web.go`). |
 | `internal/gui/assets` | The page: plain HTML/CSS/JS, embedded, no bundler. `pages/` holds one script per page; `store.js` is the pages' data (mock for now). |
 | `internal/settings` | `settings.json`. |
+| `internal/store` | `algox.db` (SQLite): tables in `migrations/`, the only code that opens the file. |
 | `internal/appdir` | algox's data folder and atomic file writes. |
 | `build/` | Wails packaging per platform (icons, manifests, installers). |
 | `docs/` | Code standards, subsystem references, and product designs (`docs/product/`). |
