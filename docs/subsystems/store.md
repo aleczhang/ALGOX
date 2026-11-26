@@ -1,0 +1,77 @@
+# Store
+
+`internal/store` owns `algox.db`, the SQLite database of platforms,
+accounts, problems, submissions, reviews and imports. Nothing else opens the
+file. The product rules it follows (what each table means, how a status is
+worked out) are in [P0 设计](../product/p0.md#数据结构sqlite); this page covers
+how the package keeps them.
+
+## Responsibilities and sources of truth
+
+| Part | Responsibility | Source |
+| --- | --- | --- |
+| Schema | The tables, indexes and `CHECK`s. The SQL file is the source of truth; p0.md only sketches it. | [`migrations/001_init.sql`](../../internal/store/migrations/001_init.sql) |
+| Opening | `Open(path)` uses `modernc.org/sqlite` (pure Go, no CGO). Every pooled connection sets `foreign_keys=ON`, `journal_mode=WAL` and `busy_timeout=5000`, so cascades work and the window and a browser can write at once. | [`store.go`](../../internal/store/store.go) `Open` |
+| Migrations | `migrations/NNN_*.sql`, run in order up to `PRAGMA user_version`; each runs with its version bump in one transaction. Before changing an existing database it is copied to `algox.db.bak-<old version>` (0600) after a WAL checkpoint. A database newer than the binary is refused. | `migrate`, `apply`, `backup` |
+| Start-up | Each open adds the built-in platforms (`INSERT OR IGNORE`) and marks imports left `running` as `failed`. | `start` |
+| Reads | `Platforms`, `Problems(Filter)`, `Problem(id)`, `ProblemID`, `Overview(now)`, `Accounts`, `Imports`. JSON names follow the pages' `store.js`. | [`read.go`](../../internal/store/read.go) |
+| Status | A problem's review status and whether it waits for a review are worked out by `statusOf`, never stored: the student's own status, else AC (with or without the editorial), else partial (a score above 0), else failed; it waits when it isn't `ac` and has no cause. Status and pending filters therefore run in Go after the query. | `statusOf`, `queryRows` |
+| Writes by the student | `SaveReview` writes `review` and replaces `review_cause` in one transaction. Nothing else writes those two tables. | [`write.go`](../../internal/store/write.go) |
+| Writes by imports | `BeginImport` records a `running` run; `FinishImport(run, batch)` writes the batch and marks the run `ok` in one transaction; `FailImport` marks it `failed`. Imports never touch reviews. | `BeginImport`, `FinishImport`, `write`, `FailImport` |
+| Platforms and accounts | `AddPlatform` names a user's platform `custom-<n>`. `SetAccount` answers the account with that handle, adding it if new: a new handle is a new account, so old submissions keep their owner. | `AddPlatform`, `SetAccount` |
+
+## Runtime paths
+
+1. **Open.** `gui.OpenData` (and `seed.Seed`) call `Open` with
+   `appdir.File("algox.db")`. On an error the caller keeps the message; the
+   GUI still starts and shows it.
+2. **Import.** The caller calls `BeginImport`, fetches or parses, then
+   `FinishImport` or `FailImport`. In `FinishImport`:
+   - The batch is checked first (`Batch.check`): a problem needs a pid and a
+     level 0–7; a submission needs a pid, a time above 0, a known verdict and
+     source. One bad row refuses the whole batch.
+   - Contests and problems are upserted on `(platform_id, remote_id)` /
+     `(platform_id, pid)`. An empty field never overwrites a stored one. A
+     `manual` import leaves an existing problem as it was.
+   - Tags are only added.
+   - Submissions are `INSERT OR IGNORE`: a known `remote_id`, or for rows with
+     no id the same `(problem_id, submitted_at, verdict)` (`submission_noid`),
+     is skipped. `added` counts the rows written; `fetched` the rows given.
+   - A submission's platform and account come from the run, never the caller.
+   - With an account, its `cursor` (when the batch has one) and `synced_at`
+     are set.
+3. **Review.** `SaveReview` checks the status, causes and minutes, upserts
+   `review`, replaces its causes and answers the problem.
+
+## Failure behavior
+
+- A batch that can't be written, by `check` or by SQLite, writes nothing, and
+  its run is marked `failed` with the reason (naming the row) before the error
+  is returned.
+- `FinishImport` and `FailImport` refuse a run that already finished.
+- A migration that fails rolls back and leaves `user_version` as it was; the
+  backup from before it stays beside the file.
+- `ErrNotFound` marks a missing problem, run or account; the GUI answers 404.
+
+## Constraints
+
+- Times are Unix seconds, UTC. Methods that need "now" take it as an argument.
+- Enumerations live twice: as `CHECK`s in the schema and as Go lists
+  (`Verdicts`, `Statuses`, `Causes`, `Sources`, `Kinds`) that give a clear
+  error first. The page keeps its own copy for labels. Change all three
+  together, with a migration.
+- A schema change is a new migration file, never an edit of one that shipped.
+
+## Verification
+
+`go test ./internal/store`: `TestOpenMakesTablesAndBuiltins`,
+`TestForeignKeysAreOn`, `TestSubmissionsAreDeduplicated`,
+`TestChecksRejectUnknownValues`, `TestRunningImportFailsOnOpen`,
+`TestNewerSchemaIsRefused`, `TestBackupCopiesTheDatabase`, `TestStatusOf`,
+`TestProblemsFilterAndOrder`, `TestProblemsRow`, `TestProblemDetail`, `TestAccountsAndImports`, `TestOverview`,
+`TestOverviewShowsEightPending`, `TestSaveReview`, `TestAddPlatform`,
+`TestSetAccountNewHandleIsNewAccount`,
+`TestSyncThenResyncKeepsReview`, `TestPasteTwiceAddsOnce`,
+`TestManualOnExistingProblemAddsSubmissionOnly`,
+`TestBadBatchFailsTheRunAndWritesNothing`, `TestImportRunLifecycle`.
+Demo data through the same methods: `go test ./internal/seed`.

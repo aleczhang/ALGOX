@@ -7,6 +7,7 @@ source links to verify what you change.
 | Subsystem | Reference |
 | --- | --- |
 | Desktop window, the page, its JSON API, Browser access and `algox web` | [GUI app shell](gui-shell.md) |
+| `algox.db`: schema, migrations, reads, reviews and imports | [Store](store.md) |
 
 ## Maintain a reference
 
