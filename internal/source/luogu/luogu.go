@@ -142,6 +142,18 @@ func New() *Client {
 	}
 }
 
+// WithCookie answers a client like this one that signs in with ck instead of
+// the saved cookie; a pasted cookie is checked with it before saving.
+func (c *Client) WithCookie(ck Cookie) *Client {
+	return &Client{
+		Base:   c.Base,
+		HTTP:   c.HTTP,
+		Gap:    c.Gap,
+		Retry:  c.Retry,
+		Cookie: func() (Cookie, error) { return ck, nil },
+	}
+}
+
 // get does one signed GET, waiting its turn; it retries once after Retry
 // when Luogu says to slow down or answers with a redirect loop.
 func (c *Client) get(ctx context.Context, path string, out any) error {

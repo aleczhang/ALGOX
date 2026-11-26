@@ -145,9 +145,7 @@ func (h *Handler) setLuoguCookie(r *http.Request) (any, error) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
-	c := *h.Data.Sync.LG
-	c.Cookie = func() (luogu.Cookie, error) { return ck, nil }
-	u, err := c.User(ctx, ck.UID)
+	u, err := h.Data.Sync.LG.WithCookie(ck).User(ctx, ck.UID)
 	if err != nil {
 		return nil, badRequest{fmt.Errorf("that cookie didn't work: %w", err)}
 	}
