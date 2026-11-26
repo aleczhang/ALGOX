@@ -28,6 +28,7 @@ a bug finds such a mistake.
 | `internal/settings` | `settings.json`. |
 | `internal/seed` | `algox seed`: demo data in a folder of its own, never the real data folder. |
 | `internal/source/codeforces` | Codeforces sync: API client (2 s pace, one retry after 5 s), submissions to a `store.Batch`. |
+| `internal/source/luogu` | Luogu sync through the site's own page JSON (1 s pace): records, tags, the enums in `/_lfe/config`. Needs the user's session cookie, kept in `luogu-cookie.json` (0600), never in the database. |
 | `internal/source/atcoder` | AtCoder sync through AtCoder Problems (1 s pace, one retry after 5 s): submissions, and names, contests and difficulties fetched only when new. |
 | `internal/store` | `algox.db` (SQLite): tables in `migrations/`, the only code that opens the file. |
 | `internal/appdir` | algox's data folder and atomic file writes. |

@@ -11,6 +11,7 @@ import (
 	"algox/internal/appdir"
 	"algox/internal/source/atcoder"
 	"algox/internal/source/codeforces"
+	"algox/internal/source/luogu"
 	"algox/internal/store"
 )
 
@@ -34,7 +35,7 @@ func OpenData() Data {
 	if err != nil {
 		return Data{Problem: err.Error()}
 	}
-	return Data{Store: s, Sync: NewSyncer(codeforces.New(), atcoder.New())}
+	return Data{Store: s, Sync: NewSyncer(codeforces.New(), atcoder.New(), luogu.New())}
 }
 
 // Close closes the database, if it is open.
@@ -69,6 +70,11 @@ func (h *Handler) dataRoutes() {
 	post("/api/accounts", h.setAccount)
 	post("/api/accounts/{id}/sync", h.sync)
 	get("/api/imports", func(s *store.Store, _ *http.Request) (any, error) { return s.Imports() })
+	// The cookie routes need no database: a cookie can be pasted while the
+	// data can't be opened, and it isn't stored there.
+	h.mux.HandleFunc("GET /api/luogu/cookie", h.plain(0, h.luoguCookie))
+	h.mux.HandleFunc("POST /api/luogu/cookie", h.plain(http.StatusBadRequest, h.setLuoguCookie))
+	h.mux.HandleFunc("DELETE /api/luogu/cookie", h.plain(0, h.clearLuoguCookie))
 	post("/api/import/paste", importPaste)
 	post("/api/import/manual", addManual)
 }
@@ -81,12 +87,21 @@ func (e badRequest) Unwrap() error { return e.error }
 // withStore answers fn's value as JSON. An error is 404 for a missing id,
 // 400 for a bad request, else code; with no database every route is 503.
 func (h *Handler) withStore(code int, fn func(*store.Store, *http.Request) (any, error)) http.HandlerFunc {
+	return h.answer(code, func(r *http.Request) (any, error) { return fn(h.Data.Store, r) }, nil)
+}
+
+// answer runs a route, answering its value as JSON or its error as a code.
+func (h *Handler) answer(code int, withStore func(*http.Request) (any, error), fn func(*http.Request) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if h.Data.Store == nil {
+		if withStore != nil && h.Data.Store == nil {
 			http.Error(w, "the data can't be used: "+h.Data.Problem, http.StatusServiceUnavailable)
 			return
 		}
-		v, err := fn(h.Data.Store, r)
+		run := fn
+		if withStore != nil {
+			run = withStore
+		}
+		v, err := run(r)
 		switch {
 		case errors.Is(err, errBusy):
 			http.Error(w, err.Error(), http.StatusConflict)
@@ -100,6 +115,11 @@ func (h *Handler) withStore(code int, fn func(*store.Store, *http.Request) (any,
 			writeJSON(w, v)
 		}
 	}
+}
+
+// plain answers a route that needs no database.
+func (h *Handler) plain(code int, fn func(*http.Request) (any, error)) http.HandlerFunc {
+	return h.answer(code, nil, fn)
 }
 
 // decode reads a POST's JSON body into v.

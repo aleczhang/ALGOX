@@ -213,7 +213,7 @@ func (b Batch) check() error {
 		if strings.TrimSpace(p.PID) == "" {
 			return fmt.Errorf("problem %d: no problem id", i+1)
 		}
-		if p.DiffLevel < 0 || p.DiffLevel > 7 {
+		if p.DiffLevel < 0 || p.DiffLevel > 8 {
 			return fmt.Errorf("problem %s: difficulty level %d is not 0–8", p.PID, p.DiffLevel)
 		}
 		if p.Contest != nil && strings.TrimSpace(p.Contest.RemoteID) == "" {

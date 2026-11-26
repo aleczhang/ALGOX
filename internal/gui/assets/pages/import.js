@@ -5,6 +5,28 @@
   const paste = { platform: "", newName: "", text: "", cols: ["pid", "title", "verdict", "time"] };
   const FIELDS = [["", "Skip"], ["pid", "Problem id"], ["title", "Title"], ["verdict", "Verdict"], ["time", "Time"]];
 
+  // Luogu needs a session cookie to read records, so one is pasted here;
+  // it is kept in a file of its own, never in the database. cookieOpen
+  // keeps the paste box open while the page redraws.
+  let cookieOpen = false;
+  function luoguCookieBox(h, run) {
+    const text = h("textarea", { class: "area code", rows: "3", spellcheck: "false",
+      placeholder: t("Paste _uid=…; __client_id=… from luogu.com.cn's cookies") });
+    return h("div", { class: "row col" },
+      h("div", { class: "n" }, t("Luogu cookie")),
+      h("div", { class: "d" }, t("In the browser: DevTools › Application › Cookies. Kept in a file only you can read, never in the database.")),
+      text,
+      h("div", { class: "row end" },
+        h("button", { type: "button", class: "btn", onclick: () => { cookieOpen = false; App.render(); } }, t("Cancel")),
+        h("button", { type: "button", class: "btn", onclick: run(async () => { await Store.clearLuoguCookie(); cookieOpen = false; App.toast(t("Cookie cleared")); App.render(); }) }, t("Clear")),
+        h("button", { type: "button", class: "btn primary", onclick: run(async () => {
+          await Store.setLuoguCookie(text.value);
+          cookieOpen = false;
+          App.toast(t("Cookie saved"));
+          App.render();
+        }) }, t("Save"))));
+  }
+
   App.page({
     id: "import",
     title: "Import",
@@ -12,34 +34,40 @@
     icon: '<path d="M8 2.5v7.5M5 7l3 3 3-3"/><path d="M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/>',
     async render(el) {
       const { h, ui } = App;
-      const [platforms, accounts, runs] = await Promise.all([Store.platforms(), Store.accounts(), Store.imports()]);
+      const [platforms, accounts, runs, luoguCookie] = await Promise.all([Store.platforms(), Store.accounts(), Store.imports(), Store.luoguCookie()]);
       const row = (n, d, right) => h("div", { class: "row" },
         h("div", { class: "l" }, h("div", { class: "n" }, n), d && h("div", { class: "d" }, d)), h("div", { class: "r" }, right));
       const run = fn => async () => { try { await fn(); } catch (e) { App.toast(e.message); } };
 
       el.append(ui.dataNote(), h("div", { class: "sec" }, t("Accounts")));
       const box = h("div", { class: "card rows" });
-      for (const id of ["codeforces", "atcoder"]) {
+      for (const id of ["codeforces", "atcoder", "luogu"]) {
         const p = platforms.find(x => x.id === id);
         // P0 shows one account a platform: the newest.
         const a = accounts.filter(x => x.platform.id === id).at(-1);
-        const handle = h("input", { class: "field wide", value: a ? a.handle : "", placeholder: t("Handle"), "aria-label": t("Handle") });
+        const handle = h("input", { class: "field wide", value: a ? a.handle : id === "luogu" && luoguCookie.saved ? luoguCookie.uid : "",
+          placeholder: id === "luogu" ? t("Luogu user id") : t("Handle"), "aria-label": t("Handle") });
         const busy = a && a.last && a.last.result === "running";
         const ok = !a || !a.last || a.last.result !== "failed";
+        const hint = id === "luogu" ? t("Enter your Luogu user id, and paste a cookie") : t("Enter a handle to import every past submission");
         box.append(row(p.name,
           a ? [h("span", { class: "dot " + (busy ? "warn" : ok ? "ok" : "bad") }), " ",
             busy ? t("Syncing…") : ok ? t("Synced {t}, {n} problems").replace("{t}", ui.ago(a.synced_at)).replace("{n}", a.problems) : a.last.error]
-            : t("Enter a handle to import every past submission"),
+            : hint,
           [handle,
+            id === "luogu" ? h("div", { class: "luogu-cookie" },
+              h("span", { class: "dot " + (luoguCookie.saved ? "ok" : "warn") }), " ",
+              luoguCookie.saved ? t("Cookie saved") : t("No cookie"),
+              h("button", { type: "button", class: "btn", onclick: () => { cookieOpen = !cookieOpen; App.render(); } },
+                luoguCookie.saved ? t("Replace cookie") : t("Paste cookie"))) : "",
             h("button", { type: "button", class: "btn", onclick: run(async () => { await Store.setAccount(id, handle.value); App.toast(t("Saved")); App.render(); }) }, t("Save")),
             a ? h("button", { type: "button", class: "btn primary", disabled: busy, onclick: run(async () => { await Store.sync(a.id); App.toast(t("Syncing…")); App.render(); }) }, busy ? t("Syncing…") : t("Sync")) : ""]));
       }
+      if (cookieOpen) box.append(luoguCookieBox(h, run));
       // While a sync runs, look again every 2 seconds until it ends.
       if (runs.some(r => r.result === "running")) {
         setTimeout(() => { if (App.view === "import") App.render(); }, 2000);
       }
-      box.append(row(platforms.find(x => x.id === "luogu").name, t("How to import from Luogu is not decided yet. Add its problems by hand for now."),
-        h("span", { class: "dot warn" })));
       el.append(box);
 
       // paste: a table copied from an OJ's submissions page

@@ -78,6 +78,17 @@
       return api("/api/accounts", { platform: platformId, handle });
     },
 
+    // luoguCookie says whether a Luogu session cookie is saved, and its uid.
+    async luoguCookie() { return api("/api/luogu/cookie"); },
+    // setLuoguCookie checks a pasted cookie against Luogu and saves it.
+    async setLuoguCookie(cookie) { return api("/api/luogu/cookie", { cookie }); },
+    // clearLuoguCookie forgets it.
+    async clearLuoguCookie() {
+      const r = await fetch("/api/luogu/cookie", { method: "DELETE" });
+      if (!r.ok) throw new Error((await r.text()).trim() || r.statusText);
+      return r.json();
+    },
+
     // sync starts an account's sync in the background and answers its
     // import's id; the import list shows it running until it ends.
     async sync(accountId) { return (await api("/api/accounts/" + accountId + "/sync", {})).run; },

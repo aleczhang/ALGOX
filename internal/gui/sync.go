@@ -3,12 +3,15 @@ package gui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
 	"algox/internal/source/atcoder"
 	"algox/internal/source/codeforces"
+	"algox/internal/source/luogu"
 	"algox/internal/store"
 )
 
@@ -18,14 +21,15 @@ import (
 type Syncer struct {
 	CF *codeforces.Client
 	AC *atcoder.Client
+	LG *luogu.Client
 
 	mu      sync.Mutex
 	running map[int64]bool
 }
 
 // NewSyncer syncs through the platforms' clients.
-func NewSyncer(cf *codeforces.Client, ac *atcoder.Client) *Syncer {
-	return &Syncer{CF: cf, AC: ac, running: map[int64]bool{}}
+func NewSyncer(cf *codeforces.Client, ac *atcoder.Client, lg *luogu.Client) *Syncer {
+	return &Syncer{CF: cf, AC: ac, LG: lg, running: map[int64]bool{}}
 }
 
 // errBusy is a sync asked for while one of the same account runs.
@@ -39,8 +43,15 @@ func (y *Syncer) Start(s *store.Store, accountID int64) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if a.Platform.ID != codeforces.PlatformID && a.Platform.ID != atcoder.PlatformID {
+	switch a.Platform.ID {
+	case codeforces.PlatformID, atcoder.PlatformID, luogu.PlatformID:
+	default:
 		return 0, badRequest{errors.New("syncing " + a.Platform.Name + " is not ready yet")}
+	}
+	if a.Platform.ID == luogu.PlatformID {
+		if _, err := luogu.LoadCookie(); err != nil {
+			return 0, badRequest{err}
+		}
 	}
 	y.mu.Lock()
 	if y.running[accountID] {
@@ -63,9 +74,12 @@ func (y *Syncer) Start(s *store.Store, accountID int64) (int64, error) {
 		now := func() int64 { return time.Now().Unix() }
 		report := func(run int64) { started <- run }
 		var err error
-		if a.Platform.ID == atcoder.PlatformID {
+		switch a.Platform.ID {
+		case atcoder.PlatformID:
 			_, err = atcoder.Sync(ctx, y.AC, s, accountID, now, report)
-		} else {
+		case luogu.PlatformID:
+			_, err = luogu.Sync(ctx, y.LG, s, accountID, now, report)
+		default:
 			_, err = codeforces.Sync(ctx, y.CF, s, accountID, now, report)
 		}
 		failed <- err // read only when the run never started
@@ -96,6 +110,64 @@ func (y *Syncer) handle(r *http.Request, platform, handle string) (string, error
 			return "", badRequest{err}
 		}
 		return h, nil
+	case platform == luogu.PlatformID && y != nil && y.LG != nil:
+		// Luogu needs a session to answer anything about an account.
+		ck, err := luogu.LoadCookie()
+		if err != nil {
+			return "", badRequest{errors.New("paste a Luogu cookie first: Luogu needs one to read your records")}
+		}
+		if handle == "" {
+			handle = ck.UID
+		}
+		u, uerr := y.LG.User(ctx, handle)
+		if uerr != nil {
+			return "", badRequest{uerr}
+		}
+		return strconv.FormatInt(u.UID, 10), nil
 	}
 	return handle, nil
+}
+
+// setLuoguCookie checks a pasted cookie against Luogu and saves it, 0600.
+func (h *Handler) setLuoguCookie(r *http.Request) (any, error) {
+	var in struct {
+		Cookie string `json:"cookie"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if in.Cookie == "" {
+		return nil, badRequest{errors.New("paste the cookie from luogu.com.cn")}
+	}
+	ck, err := luogu.ParseCookie(in.Cookie)
+	if err != nil {
+		return nil, badRequest{err}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	c := *h.Data.Sync.LG
+	c.Cookie = func() (luogu.Cookie, error) { return ck, nil }
+	u, err := c.User(ctx, ck.UID)
+	if err != nil {
+		return nil, badRequest{fmt.Errorf("that cookie didn't work: %w", err)}
+	}
+	if err := luogu.SaveCookie(ck); err != nil {
+		return nil, err
+	}
+	return map[string]any{"saved": true, "uid": ck.UID, "name": u.Name}, nil
+}
+
+// clearLuoguCookie forgets the saved cookie.
+func (h *Handler) clearLuoguCookie(*http.Request) (any, error) {
+	return map[string]bool{"saved": false}, luogu.ClearCookie()
+}
+
+// luoguCookie answers whether a cookie is saved and which uid it names;
+// never the cookie itself.
+func (h *Handler) luoguCookie(*http.Request) (any, error) {
+	ck, err := luogu.LoadCookie()
+	if err != nil {
+		return map[string]any{"saved": false}, nil
+	}
+	return map[string]any{"saved": true, "uid": ck.UID}, nil
 }

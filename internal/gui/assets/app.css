@@ -223,3 +223,4 @@ a.btn { display: inline-flex; align-items: center; color: inherit; text-decorati
   .top { display: none; }
   .page { overflow: visible; padding: 16px; }
 }
+.luogu-cookie { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-2); }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"algox/internal/source/codeforces"
+	"algox/internal/source/luogu"
 	"algox/internal/store"
 )
 
@@ -141,7 +142,7 @@ func fakeCF(t *testing.T, release chan struct{}) *codeforces.Client {
 func TestSyncRoute(t *testing.T) {
 	h := dataHandler(t)
 	release := make(chan struct{})
-	h.Data.Sync = NewSyncer(fakeCF(t, release), nil)
+	h.Data.Sync = NewSyncer(fakeCF(t, release), nil, nil)
 
 	var accts []store.Account
 	if c := call(t, h, "POST", "/api/accounts", `{"platform":"codeforces","handle":" alice "}`, &accts); c != 200 || accts[0].Handle != "Alice" {
@@ -183,5 +184,52 @@ func TestSyncRoute(t *testing.T) {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// fakeLuogu answers a practice page for one uid and rejects anything else.
+func fakeLuogu(t *testing.T) *luogu.Client {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.Header.Get("Cookie"), "__client_id=right") {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/user/1382799/") {
+			w.Write([]byte(`{"status":200,"data":{"user":{"uid":1382799,"name":"zhangjingshuo","passedProblemCount":67}}}`))
+			return
+		}
+		w.Write([]byte(`{"status":200,"data":{"errorCode":404}}`))
+	}))
+	t.Cleanup(srv.Close)
+	return &luogu.Client{Base: srv.URL, HTTP: srv.Client(), Gap: time.Millisecond, Retry: time.Millisecond}
+}
+
+func TestLuoguCookieRoute(t *testing.T) {
+	home(t)
+	h := NewHandler("t", true, nil, Data{Problem: "database unavailable", Sync: NewSyncer(nil, nil, fakeLuogu(t))})
+
+	var got map[string]any
+	if c := call(t, h, "GET", "/api/luogu/cookie", "", &got); c != 200 || got["saved"] != false {
+		t.Fatalf("no cookie yet: %d %+v", c, got)
+	}
+	// A cookie that doesn't work is refused and not saved.
+	if c := call(t, h, "POST", "/api/luogu/cookie", `{"cookie":"_uid=1382799; __client_id=wrong"}`, nil); c != 400 {
+		t.Errorf("bad cookie: %d", c)
+	}
+	if _, err := luogu.LoadCookie(); err != luogu.ErrNoCookie {
+		t.Errorf("a refused cookie was saved: %v", err)
+	}
+	if c := call(t, h, "POST", "/api/luogu/cookie", `{"cookie":"_uid=1382799; __client_id=right; C3VK=x"}`, &got); c != 200 || got["uid"] != "1382799" {
+		t.Fatalf("good cookie: %d %+v", c, got)
+	}
+	if c := call(t, h, "GET", "/api/luogu/cookie", "", &got); c != 200 || got["saved"] != true || got["uid"] != "1382799" {
+		t.Errorf("after saving: %+v", got)
+	}
+	// The cookie route works though the database can't be opened.
+	if c := call(t, h, "DELETE", "/api/luogu/cookie", "", &got); c != 200 || got["saved"] != false {
+		t.Errorf("clear: %d %+v", c, got)
+	}
+	if _, err := luogu.LoadCookie(); err != luogu.ErrNoCookie {
+		t.Errorf("cookie survived: %v", err)
 	}
 }
