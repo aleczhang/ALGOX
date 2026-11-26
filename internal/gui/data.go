@@ -65,7 +65,9 @@ func (h *Handler) dataRoutes() {
 		return s.Problem(id)
 	})
 	post("/api/problems/{id}/review", saveReview)
-	get("/api/overview", func(s *store.Store, _ *http.Request) (any, error) { return s.Overview(time.Now().Unix()) })
+	get("/api/overview", overview)
+	get("/api/review", func(s *store.Store, _ *http.Request) (any, error) { return s.Due(time.Now()) })
+	post("/api/review/{id}/grade", gradeReview)
 	get("/api/accounts", func(s *store.Store, _ *http.Request) (any, error) { return s.Accounts() })
 	post("/api/accounts", h.setAccount)
 	post("/api/accounts/{id}/sync", h.sync)
@@ -208,6 +210,49 @@ func (h *Handler) sync(s *store.Store, r *http.Request) (any, error) {
 		return nil, err
 	}
 	return map[string]int64{"run": run}, nil
+}
+
+func overview(s *store.Store, _ *http.Request) (any, error) {
+	now := time.Now()
+	o, err := s.Overview(now.Unix())
+	if err != nil {
+		return nil, err
+	}
+	if o.DueCount, err = s.DueCount(now); err != nil {
+		return nil, err
+	}
+	return o, nil
+}
+
+// gradeReview records how a problem went and answers it as it is now.
+func gradeReview(s *store.Store, r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var in struct {
+		Grade store.Grade `json:"grade"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	task, err := s.Grade(id, in.Grade, now)
+	if err != nil {
+		if strings.Contains(err.Error(), "unknown grade") {
+			return nil, badRequest{err}
+		}
+		return nil, err
+	}
+	d, err := s.Problem(id)
+	if err != nil {
+		return nil, err
+	}
+	left, err := s.DueCount(now)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"task": task, "problem": d, "dueCount": left, "mastered": task.Mastered()}, nil
 }
 
 // runImport records one quick import: begun and finished at once.

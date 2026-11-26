@@ -233,3 +233,51 @@ func TestLuoguCookieRoute(t *testing.T) {
 		t.Errorf("cookie survived: %v", err)
 	}
 }
+
+func TestReviewRoutes(t *testing.T) {
+	h := dataHandler(t)
+	// A problem that never passed is in the queue, due tomorrow.
+	var res store.ImportResult
+	if c := call(t, h, "POST", "/api/import/manual", `{"platform":"luogu","pid":"P1001","title":"A+B","verdict":"WA"}`, &res); c != 200 {
+		t.Fatalf("manual import: %d", c)
+	}
+	var due []store.DueItem
+	if c := call(t, h, "GET", "/api/review", "", &due); c != 200 || len(due) != 0 {
+		t.Fatalf("today's queue: %d %+v", c, due)
+	}
+	var o store.Overview
+	if c := call(t, h, "GET", "/api/overview", "", &o); c != 200 || o.DueCount != 0 || o.Total != 1 {
+		t.Errorf("overview: %d %+v", c, o)
+	}
+	task, err := h.Data.Store.Task(1)
+	if err != nil || task.IntervalD != 1 || task.Mastered() {
+		t.Fatalf("task: %+v %v", task, err)
+	}
+
+	var graded struct {
+		Task     store.ReviewTask `json:"task"`
+		Mastered bool             `json:"mastered"`
+		DueCount int              `json:"dueCount"`
+	}
+	if c := call(t, h, "POST", "/api/review/1/grade", `{"grade":"hard"}`, &graded); c != 200 || graded.Task.IntervalD != 2 {
+		t.Fatalf("grade: %d %+v", c, graded)
+	}
+	if c := call(t, h, "POST", "/api/review/1/grade", `{"grade":"maybe"}`, nil); c != 400 {
+		t.Errorf("unknown grade: %d", c)
+	}
+	if c := call(t, h, "POST", "/api/review/99/grade", `{"grade":"forgot"}`, nil); c != 404 {
+		t.Errorf("grading a problem with no task: %d", c)
+	}
+	// Answering remembered enough times masters it and empties the queue.
+	for i := 0; i < 10; i++ {
+		if c := call(t, h, "POST", "/api/review/1/grade", `{"grade":"remembered"}`, &graded); c != 200 {
+			t.Fatalf("grade %d: %d", i, c)
+		}
+		if graded.Mastered {
+			break
+		}
+	}
+	if !graded.Mastered || graded.DueCount != 0 {
+		t.Errorf("after mastering: %+v", graded)
+	}
+}

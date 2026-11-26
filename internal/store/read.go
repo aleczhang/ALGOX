@@ -414,11 +414,14 @@ type Overview struct {
 	Accepted int `json:"accepted"` // status ac or ac_editorial
 	// Pending is the newest PendingShown problems waiting for a review;
 	// PendingCount counts them all.
-	Pending      []Row           `json:"pending"`
-	PendingCount int             `json:"pendingCount"`
-	RecentSubs   int             `json:"recentSubs"` // in the 30 days before now
-	ByPlatform   []PlatformCount `json:"byPlatform"` // platforms with a problem
-	Accounts     []Account       `json:"accounts"`
+	Pending      []Row `json:"pending"`
+	PendingCount int   `json:"pendingCount"`
+	RecentSubs   int   `json:"recentSubs"` // in the 30 days before now
+	// DueCount is how many problems wait for a review today; the page fills
+	// it in from DueCount, which needs a time.
+	DueCount   int             `json:"dueCount"`
+	ByPlatform []PlatformCount `json:"byPlatform"` // platforms with a problem
+	Accounts   []Account       `json:"accounts"`
 }
 
 // Overview answers the Overview page as of now (Unix seconds).
