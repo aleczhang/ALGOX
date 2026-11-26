@@ -225,30 +225,32 @@ a.btn { display: inline-flex; align-items: center; color: inherit; text-decorati
 }
 /* the calendar: a column a week, a square a day, months named on top */
 .stats-row { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 4px 16px; align-items: start; }
+.stats-row > div { min-width: 0; }
 @media (max-width: 900px) { .stats-row { grid-template-columns: minmax(0, 1fr); } }
-.heat-card { padding: 14px 16px; }
-.heat-head { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.heat-card { padding: 14px 16px; min-width: 0; }
+.heat-head { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; flex-wrap: wrap; }
 .heat-head .n { font-size: 12.5px; color: var(--fg-2); }
 .heat-foot { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--fg-2); }
 .heat-sw { width: 11px; height: 11px; border-radius: 3px; background: var(--line); }
-.heat-sw[data-level="1"] { background: color-mix(in oklab, var(--accent) 22%, var(--pill)); }
-.heat-sw[data-level="2"] { background: color-mix(in oklab, var(--accent) 42%, var(--pill)); }
-.heat-sw[data-level="3"] { background: color-mix(in oklab, var(--accent) 66%, var(--pill)); }
+.heat-sw[data-level="1"] { background: color-mix(in oklab, var(--accent) 22%, var(--line)); }
+.heat-sw[data-level="2"] { background: color-mix(in oklab, var(--accent) 42%, var(--line)); }
+.heat-sw[data-level="3"] { background: color-mix(in oklab, var(--accent) 66%, var(--line)); }
 .heat-sw[data-level="4"] { background: var(--accent); }
-.heat-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin: 0 0 5px 28px; font-size: 10.5px; color: var(--fg-2); }
-.heat-months span { white-space: nowrap; }
-.heat-grid-wrap { display: flex; gap: 8px; }
-.heat-marks { display: grid; grid-template-rows: repeat(7, 1fr); width: 20px; font-size: 10.5px; color: var(--fg-2); }
+/* months, weekday marks and days share one grid, so they can't drift */
+.heat-cal { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 8px; row-gap: 5px; }
+.heat-months { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; font-size: 10.5px; color: var(--fg-2); }
+.heat-months span { white-space: nowrap; overflow: hidden; }
+.heat-marks { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: 4px; font-size: 10.5px; color: var(--fg-2); }
 .heat-marks div { display: flex; align-items: center; }
-.heat-grid { flex: 1; display: grid; grid-template-rows: repeat(7, 1fr); grid-template-columns: repeat(12, 1fr); grid-auto-flow: column; gap: 4px; }
-.heat-cell { background: var(--line); border-radius: 4px; aspect-ratio: 1.6; }
+.heat-grid { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(7, minmax(0, 1fr)); grid-auto-flow: column; gap: 4px; min-width: 0; }
+.heat-cell { min-width: 0; height: clamp(14px, 1.8vw, 24px); background: var(--line); border-radius: 4px; }
 .heat-cell[data-level="1"] { background: color-mix(in oklab, var(--accent) 22%, var(--line)); }
 .heat-cell[data-level="2"] { background: color-mix(in oklab, var(--accent) 42%, var(--line)); }
 .heat-cell[data-level="3"] { background: color-mix(in oklab, var(--accent) 66%, var(--line)); }
 .heat-cell[data-level="4"] { background: var(--accent); }
 .heat-cell.future { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .heat-cell.today { box-shadow: inset 0 0 0 1.5px var(--fg-2); }
-.heat-facts { display: flex; gap: 26px; margin: 14px 0 0 28px; }
+.heat-facts { display: flex; gap: 26px; margin: 14px 0 0 28px; flex-wrap: wrap; }
 .heat-facts .fact { display: flex; flex-direction: column; gap: 1px; }
 .heat-facts .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .heat-facts .k { font-size: 11px; color: var(--fg-2); }

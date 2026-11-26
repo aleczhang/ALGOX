@@ -42,8 +42,10 @@ App.page({
           h("span", null, t("Less")),
           [0, 1, 2, 3, 4].map(l => h("span", { class: "heat-sw", "data-level": l })),
           h("span", null, t("More")))),
-      h("div", { class: "heat-months" }, months.map(m => h("span", null, m))),
-      h("div", { class: "heat-grid-wrap" },
+      // One grid lays the months, the weekday marks and the days out, so
+      // the labels can't drift from the columns.
+      h("div", { class: "heat-cal" },
+        h("div", { class: "heat-months" }, months.map(m => h("span", null, m))),
         h("div", { class: "heat-marks" }, [0, 1, 2, 3, 4, 5, 6].map(r =>
           h("div", null, marks[r] ? t(marks[r]) : ""))),
         h("div", { class: "heat-grid" }, st.heatmap.map(d =>
