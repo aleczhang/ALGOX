@@ -57,6 +57,12 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	// Seeds a queue for the problems already there, or catches up after a
+	// review changed outside the queue.
+	if _, _, err := s.SyncTasks(time.Now()); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	return s, nil
 }
 

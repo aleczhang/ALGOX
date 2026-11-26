@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // The values the schema's CHECKs allow, so a bad one is refused with a
@@ -72,6 +73,10 @@ func (s *Store) SaveReview(problemID int64, in ReviewInput, now int64) (*Detail,
 		}
 	}
 	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	// The review decides whether the problem belongs in the queue.
+	if _, _, err := s.SyncTasks(time.Unix(now, 0)); err != nil {
 		return nil, err
 	}
 	return s.Problem(problemID)
@@ -251,6 +256,12 @@ func (s *Store) FinishImport(run int64, b Batch, now int64) (*ImportResult, erro
 		return nil, fmt.Errorf("import %d has already finished", run)
 	}
 	res, err := s.write(r, b, now)
+	if err == nil {
+		// New problems may belong in the review queue.
+		if _, _, serr := s.SyncTasks(time.Unix(now, 0)); serr != nil {
+			err = serr
+		}
+	}
 	if err != nil {
 		if ferr := s.FailImport(run, err.Error(), now); ferr != nil {
 			return nil, errors.Join(err, ferr)
