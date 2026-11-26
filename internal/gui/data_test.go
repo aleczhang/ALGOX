@@ -281,3 +281,19 @@ func TestReviewRoutes(t *testing.T) {
 		t.Errorf("after mastering: %+v", graded)
 	}
 }
+
+func TestStatsRoute(t *testing.T) {
+	h := dataHandler(t)
+	call(t, h, "POST", "/api/import/manual", `{"platform":"luogu","pid":"P1001","title":"A+B","verdict":"AC"}`, nil)
+	var st store.Stats
+	if c := call(t, h, "GET", "/api/stats", "", &st); c != 200 || st.Problems != 1 || st.Accepted != 1 || len(st.Heatmap) != store.HeatWeeks*7 {
+		t.Fatalf("stats: %d %+v", c, st)
+	}
+	today := 0
+	for _, d := range st.Heatmap {
+		today += d.Count
+	}
+	if st.Submissions != 1 || today != 1 || len(st.ByVerdict) != 1 || st.ByVerdict[0].Verdict != "AC" {
+		t.Errorf("stats %+v", st)
+	}
+}
