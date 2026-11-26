@@ -9,7 +9,7 @@
 
 ## Tests
 
-- `go test ./...` passes before a commit.
+- `go test ./...` and `go vet ./...` pass before a commit.
 - Tests set `ALGOX_HOME` to `t.TempDir()`; none reads or writes the user's
   real data folder.
 - A test of a network path listens on a free port (`127.0.0.1:0`), never a
@@ -41,6 +41,17 @@
   Don't use colored left-border stripes; mark state with a dot.
 - A route that only the desktop window may use (`/api/web-page`) is
   registered only on the window's `Handler` (`Web` false).
+- A layout is looked at at 480px and at the widest window (1920px): a
+  narrow check misses what only growing breaks, and the other way round.
+
+## Docs
+
+- A design page's facts about another site or file (endpoints, ranges,
+  field names) are checked with a real request or a read of the real file
+  before the page is written. Where the source lists its own values, use
+  that list, not what one sample showed.
+- A subsystem page names the tests that prove it; the commit that writes it
+  checks that each name exists.
 
 ## Commits
 

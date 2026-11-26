@@ -20,6 +20,60 @@ Rule: a CSS property that Wails acts on is a request, not a behaviour; check
 that the script which carries the request out is loaded, and check the app's
 own window, not only a browser.
 
+## 2026-11-26: the bars in the lists began at a different place on every row
+A row put a number beside a bar, and the number was as wide as its own
+digits, so the bar after it moved from row to row (ea2078b). Each card now
+has a number column as wide as its widest number (`--num`), the digits are
+right-aligned in it, and the bar has a fixed width (f703d71).
+Rule: a row with a number beside a bar fixes the number's width (`min-width`
+in `ch`) and right-aligns it, or the bar becomes a second variable.
+
+## 2026-11-26: the stats calendar spilled under the next card on a wide window
+The heatmap had twelve `1fr` columns, and a `1fr` track is `minmax(auto, 1fr)`:
+the days were at least as wide as their content and grew with the window, so
+above about 1440px the last columns ran under Results. It had been checked at
+1200, 820 and 620px, none of which shows it (ea2078b). Months, weekday marks
+and days now share one grid, the columns are `minmax(0, 1fr)`, and the row's
+cards carry `min-width: 0` (b729969).
+Rule: check a layout at the widest window (1920px) as well as the narrow
+ones; a `1fr` track is `minmax(auto, 1fr)` until you say otherwise.
+
+## 2026-11-26: the design page still said the review queue has two answers
+p1.md's "已定" list was written before `schedule.go` and kept "答对间隔 ×2，答错
+回 1 天" after the code had settled on three grades (忘了 / 勉强 / 记得) with a
+1.5× step for 勉强 (15e62ee).
+Rule: once the code exists, a decision list is re-read against its tests; an
+"已定" line with no test behind it is a guess.
+
+## 2026-11-26: a copy of the Luogu client carried its mutex
+The cookie check wanted a client of its own, so it copied the shared one, and
+`go vet` refuses a struct holding a `sync.Mutex` copied by value (0d9357a). It
+got its own constructor instead.
+Rule: `go vet ./...` before a commit; a copied lock is a bug vet finds and a
+test does not.
+
+## 2026-11-26: the difficulty scale was seven levels, and Luogu has eight
+The P1 draft took "difficulty 1-7" from the problem pages' JSON; the site's
+`/_lfe/config` lists 0-8 (入门 … NOI/NOI+/CTS), which a real account confirmed
+only after the seven-level schema had shipped (fcb919e). The unified scale then
+needed migration 002 to rebuild `problem`, because SQLite can't change a
+`CHECK` (9b80fa5).
+Rule: a range that goes into a `CHECK` is read from the source's own enum
+(`/_lfe/config`, a `<select>`, its docs), not from the values one page
+happened to show.
+
+## 2026-11-26: rebuilding a table in a migration would have cascaded its rows away
+Migration 002 drops and recreates `problem`, whose `id` `submission` and
+`review` point at with `ON DELETE CASCADE`; with `foreign_keys=ON` the drop
+would have emptied the children. `PRAGMA foreign_keys` is a no-op inside a
+transaction, and `database/sql` may run each statement on a different pooled
+connection, so the setting is not one a loop of transactions inherits
+(9b80fa5). Migrations now run on one dedicated `*sql.Conn` with foreign keys
+off, and each checks `PRAGMA foreign_key_check` before it commits.
+Rule: run migrations on one connection with foreign keys off and check the
+links before the commit; never flip a PRAGMA inside a transaction or trust
+the pool to keep it.
+
 ## 2026-11-26: the detail page's "Open on Luogu" did nothing in the Mac app
 The link was `<a target="_blank">`. A WKWebView has no window to open one in:
 Wails implements `runOpenPanel` and the camera prompt but not

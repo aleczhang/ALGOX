@@ -12,7 +12,7 @@ how the package keeps them.
 | --- | --- | --- |
 | Schema | The tables, indexes and `CHECK`s. The SQL file is the source of truth; p0.md only sketches it. | [`migrations/001_init.sql`](../../internal/store/migrations/001_init.sql) |
 | Opening | `Open(path)` uses `modernc.org/sqlite` (pure Go, no CGO). Every pooled connection sets `foreign_keys=ON`, `journal_mode=WAL` and `busy_timeout=5000`, so cascades work and the window and a browser can write at once. | [`store.go`](../../internal/store/store.go) `Open` |
-| Migrations | `migrations/NNN_*.sql`, run in order up to `PRAGMA user_version`; each runs with its version bump in one transaction. Before changing an existing database it is copied to `algox.db.bak-<old version>` (0600) after a WAL checkpoint. A database newer than the binary is refused. | `migrate`, `apply`, `backup` |
+| Migrations | `migrations/NNN_*.sql`, run in order up to `PRAGMA user_version`; each runs with its version bump in one transaction. The run holds one `*sql.Conn` with `foreign_keys=OFF`, because a migration that rebuilds a table drops it and the children would cascade away (`PRAGMA foreign_keys` is a no-op inside a transaction, and the pool hands out other connections); each migration runs `PRAGMA foreign_key_check` and refuses to commit a dangling row. Before changing an existing database it is copied to `algox.db.bak-<old version>` (0600) after a WAL checkpoint. A database newer than the binary is refused. | `migrate`, `apply`, `backup` |
 | Start-up | Each open adds the built-in platforms (`INSERT OR IGNORE`) and marks imports left `running` as `failed`. | `start` |
 | Reads | `Platforms`, `Problems(Filter)`, `Problem(id)`, `ProblemID`, `Overview(now)`, `Accounts`, `Imports`. JSON names follow the pages' `store.js`. | [`read.go`](../../internal/store/read.go) |
 | Status | A problem's review status and whether it waits for a review are worked out by `statusOf`, never stored: the student's own status, else AC (with or without the editorial), else partial (a score above 0), else failed; it waits when it isn't `ac` and has no cause. Status and pending filters therefore run in Go after the query. | `statusOf`, `queryRows` |
@@ -54,7 +54,8 @@ how the package keeps them.
   is returned.
 - `FinishImport` and `FailImport` refuse a run that already finished.
 - A migration that fails rolls back and leaves `user_version` as it was; the
-  backup from before it stays beside the file.
+  backup from before it stays beside the file. One that leaves a row pointing
+  at a row it rebuilt away fails the same way, before the commit.
 - `ErrNotFound` marks a missing problem, run or account; the GUI answers 404.
 
 ## Constraints
