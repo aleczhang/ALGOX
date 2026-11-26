@@ -17,23 +17,56 @@ App.page({
         stat(h, "Accepted", st.accepted),
         stat(h, "Pass rate", st.problems ? Math.round(100 * st.accepted / st.problems) + "%" : "—")));
 
-    // The calendar: one column a week, Monday on top.
+    // The calendar: a column a week, Monday at the top, months named
+    // across the top and only three weekday marks, as GitHub does it.
     const busiest = Math.max(1, ...st.heatmap.map(d => d.count));
-    const grid = h("div", { class: "heat" },
-      h("div", { class: "heat-days" }, st.heatmap.slice(-7).map(d => h("div", null,
-        new Date(d.day * 1000).toLocaleDateString(undefined, { weekday: "short" }).slice(0, 1)))),
-      h("div", { class: "heat-weeks" }, weeks(st, h).map(col => h("div", { class: "heat-col" }, col.map(d =>
-        h("div", {
-          class: "heat-cell" + (d.future ? " future" : ""),
-          "data-level": d.count ? Math.min(4, 1 + Math.floor(4 * (d.count - 1) / busiest)) : 0,
-          title: t("{n} submissions on {d}").replace("{n}", d.count).replace("{d}", ui.day(d.day)),
-        }))))));
-    el.append(h("div", { class: "sec" }, t("Submissions, last {n} weeks").replace("{n}", st.heatWeeks)),
-      h("div", { class: "card" }, grid,
-        h("div", { class: "heat-legend" },
-          h("span", { class: "muted" }, t("Less")),
-          [0, 1, 2, 3, 4].map(l => h("span", { class: "heat-cell", "data-level": l })),
-          h("span", { class: "muted" }, t("More")))));
+    const cols = weeks(st, h);
+    const level = d => (d.count ? Math.min(4, 1 + Math.floor(4 * (d.count - 1) / busiest)) : 0);
+    const monthName = d => new Date(d.day * 1000).toLocaleDateString(t.locale(), { month: "short" });
+    const months = cols.map((col, i) => {
+      const name = monthName(col[0]);
+      return i === 0 || monthName(cols[i - 1][0]) !== name ? name : "";
+    });
+    const marks = { 0: "Mon", 2: "Wed", 4: "Fri" };
+    const weekTotal = cols.length
+      ? cols[cols.length - 1].reduce((n, d) => n + d.count, 0)
+      : 0;
+    const busyDays = st.heatmap.filter(d => d.count > 0).length;
+    const busiestDay = Math.max(0, ...st.heatmap.map(d => d.count));
+
+    const heat = h("div", { class: "card heat-card" },
+      h("div", { class: "heat-head" },
+        h("div", { class: "n" }, t("{n} submissions in {w} weeks").replace("{n}", st.submissions).replace("{w}", st.heatWeeks)),
+        h("div", { class: "grow" }),
+        h("div", { class: "heat-foot" },
+          h("span", null, t("Less")),
+          [0, 1, 2, 3, 4].map(l => h("span", { class: "heat-sw", "data-level": l })),
+          h("span", null, t("More")))),
+      h("div", { class: "heat-months" }, months.map(m => h("span", null, m))),
+      h("div", { class: "heat-grid-wrap" },
+        h("div", { class: "heat-marks" }, [0, 1, 2, 3, 4, 5, 6].map(r =>
+          h("div", null, marks[r] ? t(marks[r]) : ""))),
+        h("div", { class: "heat-grid" }, st.heatmap.map(d =>
+          h("div", {
+            class: "heat-cell" + (d.future ? " future" : "") + (isToday(d) ? " today" : ""),
+            "data-level": level(d),
+            title: t("{n} submissions on {d}").replace("{n}", d.count).replace("{d}", ui.day(d.day)),
+          })))),
+      h("div", { class: "heat-facts" },
+        fact(h, weekTotal, "This week"),
+        fact(h, busyDays, "Days with a submission"),
+        fact(h, busiestDay, "Most in a day")));
+
+    const totalVerdicts = st.byVerdict.reduce((n, v) => n + v.count, 0);
+    const results = h("div", { class: "card rows" }, totalVerdicts ? st.byVerdict.map(v =>
+      h("div", { class: "row" },
+        h("div", { class: "l" }, h("div", { class: "n" }, v.verdict)),
+        h("div", { class: "r" }, bar(h, v.count, totalVerdicts), h("span", { class: "num" }, String(v.count)))))
+      : h("div", { class: "note" }, t("No submission yet.")));
+
+    el.append(h("div", { class: "stats-row" },
+      h("div", null, h("div", { class: "sec" }, t("Submissions, last {n} weeks").replace("{n}", st.heatWeeks)), heat),
+      h("div", null, h("div", { class: "sec" }, t("Results")), results)));
 
     el.append(h("div", { class: "sec" }, t("By platform")),
       h("div", { class: "card rows" }, st.byPlatform.length ? st.byPlatform.map(x =>
@@ -50,14 +83,6 @@ App.page({
           h("div", { class: "r" }, bar(h, x.accepted, x.total),
             h("span", { class: "num" }, t("{a} of {n} accepted").replace("{a}", x.accepted).replace("{n}", x.total)))))
         : h("div", { class: "note" }, t("No problem with a difficulty yet."))));
-
-    const totalVerdicts = st.byVerdict.reduce((n, v) => n + v.count, 0);
-    el.append(h("div", { class: "sec" }, t("Results")),
-      h("div", { class: "card rows" }, totalVerdicts ? st.byVerdict.map(v =>
-        h("div", { class: "row" },
-          h("div", { class: "l" }, h("div", { class: "n" }, v.verdict)),
-          h("div", { class: "r" }, bar(h, v.count, totalVerdicts), h("span", { class: "num" }, String(v.count)))))
-        : h("div", { class: "note" }, t("No submission yet."))));
 
     const totalCauses = st.byCause.reduce((n, c) => n + c.count, 0);
     el.append(h("div", { class: "sec" }, t("Causes")),
@@ -78,17 +103,19 @@ App.page({
   },
 });
 
-// weeks turns the flat calendar into a column a week.
-function weeks(st, h) {
+// fact is one number with its name, beside the calendar.
+function fact(h, value, key) {
+  return h("div", { class: "fact" }, h("div", { class: "v" }, value), h("div", { class: "k" }, t(key)));
+}
+
+// isToday marks the calendar's cell for today.
+function isToday(d) {
+  return !d.future && new Date(d.day * 1000).toDateString() === new Date().toDateString();
+}
+
+// weeks groups the flat calendar into one column a week, Monday first.
+function weeks(st) {
   const cols = [];
-  let col = [];
-  for (const d of st.heatmap) {
-    col.push(d);
-    if (col.length === 7) {
-      cols.push(col);
-      col = [];
-    }
-  }
-  if (col.length) cols.push(col);
+  for (let i = 0; i < st.heatmap.length; i += 7) cols.push(st.heatmap.slice(i, i + 7));
   return cols;
 }

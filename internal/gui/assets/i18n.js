@@ -45,6 +45,12 @@
     "Pass rate": "通过率",
     "Submissions, last {n} weeks": "近 {n} 周提交",
     "Less": "少",
+    "{n} submissions in {w} weeks": "共 {n} 次提交 · {w} 周",
+    "This week": "本周",
+    "Days with a submission": "有提交的天数",
+    "Most in a day": "单日最多",
+    "This week: {n}": "本周 {n} 次",
+    "Mon": "一", "Wed": "三", "Fri": "五",
     "More": "多",
     "{n} submissions on {d}": "{d}：{n} 次提交",
     "By platform": "平台分布",
@@ -213,4 +219,6 @@
     const tb = tables[lang];
     return (tb && tb[s]) || s;
   };
+  // t.locale is the BCP 47 tag of the chosen language, for Intl.
+  window.t.locale = function () { return lang === "zh" ? "zh-CN" : "en-GB"; };
 })();

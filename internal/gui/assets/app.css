@@ -223,19 +223,35 @@ a.btn { display: inline-flex; align-items: center; color: inherit; text-decorati
   .top { display: none; }
   .page { overflow: visible; padding: 16px; }
 }
-/* the calendar: one column a week, a cell a day */
-.heat { display: flex; gap: 8px; align-items: flex-start; }
-.heat-days { display: grid; grid-template-rows: repeat(7, 15px); gap: 4px; font-size: 10px; color: var(--fg-2); }
-.heat-days div { line-height: 15px; }
-.heat-weeks { display: flex; gap: 4px; }
-.heat-col { display: grid; grid-template-rows: repeat(7, 15px); gap: 4px; }
-.heat-cell { width: 15px; height: 15px; border-radius: 3px; background: var(--pill); }
-.heat-cell[data-level="1"] { background: color-mix(in oklab, var(--accent) 25%, var(--pill)); }
-.heat-cell[data-level="2"] { background: color-mix(in oklab, var(--accent) 45%, var(--pill)); }
-.heat-cell[data-level="3"] { background: color-mix(in oklab, var(--accent) 70%, var(--pill)); }
+/* the calendar: a column a week, a square a day, months named on top */
+.stats-row { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 4px 16px; align-items: start; }
+@media (max-width: 900px) { .stats-row { grid-template-columns: minmax(0, 1fr); } }
+.heat-card { padding: 14px 16px; }
+.heat-head { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.heat-head .n { font-size: 12.5px; color: var(--fg-2); }
+.heat-foot { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--fg-2); }
+.heat-sw { width: 11px; height: 11px; border-radius: 3px; background: var(--line); }
+.heat-sw[data-level="1"] { background: color-mix(in oklab, var(--accent) 22%, var(--pill)); }
+.heat-sw[data-level="2"] { background: color-mix(in oklab, var(--accent) 42%, var(--pill)); }
+.heat-sw[data-level="3"] { background: color-mix(in oklab, var(--accent) 66%, var(--pill)); }
+.heat-sw[data-level="4"] { background: var(--accent); }
+.heat-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin: 0 0 5px 28px; font-size: 10.5px; color: var(--fg-2); }
+.heat-months span { white-space: nowrap; }
+.heat-grid-wrap { display: flex; gap: 8px; }
+.heat-marks { display: grid; grid-template-rows: repeat(7, 1fr); width: 20px; font-size: 10.5px; color: var(--fg-2); }
+.heat-marks div { display: flex; align-items: center; }
+.heat-grid { flex: 1; display: grid; grid-template-rows: repeat(7, 1fr); grid-template-columns: repeat(12, 1fr); grid-auto-flow: column; gap: 4px; }
+.heat-cell { background: var(--line); border-radius: 4px; aspect-ratio: 1.6; }
+.heat-cell[data-level="1"] { background: color-mix(in oklab, var(--accent) 22%, var(--line)); }
+.heat-cell[data-level="2"] { background: color-mix(in oklab, var(--accent) 42%, var(--line)); }
+.heat-cell[data-level="3"] { background: color-mix(in oklab, var(--accent) 66%, var(--line)); }
 .heat-cell[data-level="4"] { background: var(--accent); }
 .heat-cell.future { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
-.heat-legend { display: flex; align-items: center; gap: 4px; margin: 12px 0 0; font-size: 11.5px; }
+.heat-cell.today { box-shadow: inset 0 0 0 1.5px var(--fg-2); }
+.heat-facts { display: flex; gap: 26px; margin: 14px 0 0 28px; }
+.heat-facts .fact { display: flex; flex-direction: column; gap: 1px; }
+.heat-facts .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.heat-facts .k { font-size: 11px; color: var(--fg-2); }
 .link-stat { text-align: left; cursor: pointer; }
 .link-stat:hover { background: var(--card-hover, var(--pill)); }
 .review-head { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 12.5px; }
