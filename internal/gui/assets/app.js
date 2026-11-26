@@ -74,6 +74,8 @@
     show(id) {
       const p = pages.find(x => x.id === id) || pages[0];
       App.view = p.id;
+      // A page that keeps state across redraws starts fresh when opened.
+      if (App.onShow && App.onShow[p.id]) App.onShow[p.id]();
       try { localStorage.setItem("algox.lastView", p.id); } catch (_) { }
       if (location.hash !== "#/" + p.id) history.replaceState(null, "", "#/" + p.id);
       App.render();

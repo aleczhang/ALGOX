@@ -223,4 +223,8 @@ a.btn { display: inline-flex; align-items: center; color: inherit; text-decorati
   .top { display: none; }
   .page { overflow: visible; padding: 16px; }
 }
+.link-stat { text-align: left; cursor: pointer; }
+.link-stat:hover { background: var(--card-hover, var(--pill)); }
+.review-head { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 12.5px; }
+.review-answers { gap: 8px; }
 .luogu-cookie { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-2); }

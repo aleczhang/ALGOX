@@ -61,6 +61,13 @@
       });
     },
 
+    // review answers the problems due today, longest overdue first.
+    async review() { return api("/api/review"); },
+
+    // grade records how a problem went: forgot, hard or remembered, and
+    // answers its new task. Reaching 60 days masters it out of the queue.
+    async grade(id, grade) { return api("/api/review/" + id + "/grade", { grade }); },
+
     // overview answers the counts and lists the Overview page shows:
     // pending holds the newest 8, pendingCount counts them all.
     async overview() { return api("/api/overview"); },

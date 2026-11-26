@@ -9,14 +9,18 @@ App.page({
     const { h, ui } = App;
     const o = await Store.overview();
     const stat = (k, v, d) => h("div", { class: "card stat" }, h("div", { class: "k" }, t(k)), h("div", { class: "v" }, v), d ? h("div", { class: "d" }, t(d)) : "");
+    // Today's queue is the page's first thing to do, so it opens it.
+    const dueStat = v => h("button", { type: "button", class: "card stat link-stat", onclick: () => App.show("review") },
+      h("div", { class: "k" }, t("Due today")), h("div", { class: "v" }, v),
+      h("div", { class: "d" }, v ? t("How many are due today") : t("Nothing due today")));
 
     el.append(
       ui.dataNote(),
       h("div", { class: "cards four" },
+        dueStat(o.dueCount),
         stat("Problems", o.total),
         stat("Accepted", o.accepted),
-        stat("To review", o.pendingCount, "Not accepted, and no cause yet"),
-        stat("Submissions, 30 days", o.recentSubs)),
+        stat("To review", o.pendingCount, "Not accepted, and no cause yet")),
       h("div", { class: "sec" }, t("To review")));
 
     const todo = h("div", { class: "card rows" });

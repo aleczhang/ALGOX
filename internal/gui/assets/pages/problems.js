@@ -111,7 +111,7 @@
           h("td", { class: "muted" }, s.in_contest == null ? "—" : t(s.in_contest ? "In contest" : "Not in contest")),
           h("td", { class: "muted" }, t({ api: "Synced", paste: "Pasted", manual: "Manual" }[s.source]))))))),
 
-      h("div", { class: "sec" }, t("Review")),
+      h("div", { class: "sec" }, t("Review notes")),
       h("div", { class: "card rows" },
         row("Status", "Auto follows the submissions", statusBox),
         row("Read the editorial", null, editBox),
