@@ -60,39 +60,56 @@ App.page({
         fact(h, busiestDay, "Most in a day")));
 
     const totalVerdicts = st.byVerdict.reduce((n, v) => n + v.count, 0);
-    const results = h("div", { class: "card rows" }, totalVerdicts ? st.byVerdict.map(v =>
-      h("div", { class: "row" },
-        h("div", { class: "l" }, h("div", { class: "n" }, v.verdict)),
-        h("div", { class: "r" }, bar(h, v.count, totalVerdicts), h("span", { class: "num" }, String(v.count)))))
-      : h("div", { class: "note" }, t("No submission yet.")));
+    const results = rows(h, st.byVerdict.map(v => ({
+      name: v.verdict,
+      part: v.count,
+      whole: totalVerdicts,
+      text: String(v.count),
+    })), t("No submission yet."));
 
     el.append(h("div", { class: "stats-row" },
       h("div", null, h("div", { class: "sec" }, t("Submissions, last {n} weeks").replace("{n}", st.heatWeeks)), heat),
       h("div", null, h("div", { class: "sec" }, t("Results")), results)));
 
     el.append(h("div", { class: "sec" }, t("By platform")),
-      h("div", { class: "card rows" }, st.byPlatform.length ? st.byPlatform.map(x =>
-        h("div", { class: "row" },
-          h("div", { class: "l" }, h("div", { class: "n" }, x.platform.name)),
-          h("div", { class: "r" }, bar(h, x.accepted, x.total),
-            h("span", { class: "num" }, t("{a} of {n} accepted").replace("{a}", x.accepted).replace("{n}", x.total)))))
-        : h("div", { class: "note" }, t("No problem yet."))));
+      rows(h, st.byPlatform.map(x => ({
+        name: x.platform.name,
+        part: x.accepted,
+        whole: x.total,
+        text: x.accepted + " / " + x.total,
+        title: t("{a} of {n} accepted").replace("{a}", x.accepted).replace("{n}", x.total),
+      })), t("No problem yet.")));
 
     el.append(h("div", { class: "sec" }, t("Pass rate by difficulty")),
-      h("div", { class: "card rows" }, st.byLevel.length ? st.byLevel.map(x =>
-        h("div", { class: "row" },
-          h("div", { class: "l" }, h("div", { class: "n" }, ui.level(x.level))),
-          h("div", { class: "r" }, bar(h, x.accepted, x.total),
-            h("span", { class: "num" }, t("{a} of {n} accepted").replace("{a}", x.accepted).replace("{n}", x.total)))))
-        : h("div", { class: "note" }, t("No problem with a difficulty yet."))));
+      rows(h, st.byLevel.map(x => ({
+        name: ui.level(x.level),
+        part: x.accepted,
+        whole: x.total,
+        text: x.accepted + " / " + x.total,
+        title: t("{a} of {n} accepted").replace("{a}", x.accepted).replace("{n}", x.total),
+      })), t("No problem with a difficulty yet.")));
 
     const totalCauses = st.byCause.reduce((n, c) => n + c.count, 0);
     el.append(h("div", { class: "sec" }, t("Causes")),
-      h("div", { class: "card rows" }, totalCauses ? st.byCause.map(c =>
+      rows(h, st.byCause.map(c => ({
+        name: ui.causeLabel(c.cause),
+        part: c.count,
+        whole: totalCauses,
+        text: String(c.count),
+      })), t("No cause written yet.")));
+
+    // rows is a card of proportions. The number column is as wide as the
+    // longest number in the card (--num), so the bars line up row to row.
+    function rows(h, items, empty) {
+      if (!items.length) return h("div", { class: "card rows" }, h("div", { class: "note" }, empty));
+      const width = Math.max(4, ...items.map(x => x.text.length));
+      return h("div", { class: "card rows bar-rows", style: "--num:" + width + "ch" }, items.map(x =>
         h("div", { class: "row" },
-          h("div", { class: "l" }, h("div", { class: "n" }, ui.causeLabel(c.cause))),
-          h("div", { class: "r" }, bar(h, c.count, totalCauses), h("span", { class: "num" }, String(c.count)))))
-        : h("div", { class: "note" }, t("No cause written yet."))));
+          h("div", { class: "l" }, h("div", { class: "n" }, x.name)),
+          h("div", { class: "r" },
+            bar(h, x.part, x.whole),
+            h("span", { class: "num", title: x.title || null }, x.text)))));
+    }
 
     function stat(h, k, v) {
       return h("div", { class: "card stat" }, h("div", { class: "k" }, t(k)), h("div", { class: "v" }, v));

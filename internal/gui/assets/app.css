@@ -173,7 +173,12 @@ body.mac.window .top { height: 50px; padding-top: 2px; }
 .rows > .link-row:first-child:hover { border-radius: 12px 12px 0 0; }
 .rows > .link-row:last-child:hover { border-radius: 0 0 12px 12px; }
 .chev { color: var(--muted); font-size: 16px; }
-.bar { width: 120px; height: 6px; border-radius: 3px; background: var(--seg-track); overflow: hidden; }
+/* A proportion, with its number in a column as wide as the widest one, so
+   the bars line up row to row (the card sets --num). */
+.bar { flex: none; width: 120px; height: 6px; border-radius: 3px; background: var(--seg-track); overflow: hidden; }
+.card.bar-rows .row .r { gap: 10px; }
+.card.bar-rows .row .r .num { min-width: var(--num, 4ch); text-align: right; color: var(--fg-2); }
+@media (max-width: 560px) { .bar { width: 72px; } }
 .bar i { display: block; height: 100%; background: var(--green); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .field.search { width: 220px; }

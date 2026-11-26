@@ -38,12 +38,15 @@ App.page({
     }
     el.append(todo);
 
+    const split = o.byPlatform.map(x => x.accepted + " / " + x.total);
     el.append(h("div", { class: "sec" }, t("By platform")),
-      h("div", { class: "card rows" }, o.byPlatform.map(x => h("div", { class: "row" },
-        h("div", { class: "l" }, h("div", { class: "n" }, x.platform.name)),
-        h("div", { class: "r" },
-          h("div", { class: "bar", title: x.accepted + " / " + x.total }, h("i", { style: "width:" + Math.round(100 * x.accepted / x.total) + "%" })),
-          h("span", { class: "num" }, t("{a} of {n} accepted").replace("{a}", x.accepted).replace("{n}", x.total)))))));
+      h("div", { class: "card rows bar-rows", style: "--num:" + Math.max(4, ...split.map(s => s.length)) + "ch" },
+        o.byPlatform.map((x, i) => h("div", { class: "row" },
+          h("div", { class: "l" }, h("div", { class: "n" }, x.platform.name)),
+          h("div", { class: "r" },
+            h("div", { class: "bar", title: t("{a} of {n} accepted").replace("{a}", x.accepted).replace("{n}", x.total) },
+              h("i", { style: "width:" + Math.round(100 * x.accepted / Math.max(1, x.total)) + "%" })),
+            h("span", { class: "num", title: t("{a} of {n} accepted").replace("{a}", x.accepted).replace("{n}", x.total) }, split[i]))))));
 
     el.append(h("div", { class: "sec" }, t("Last sync")));
     const acc = h("div", { class: "card rows" });
