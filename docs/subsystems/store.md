@@ -17,6 +17,7 @@ how the package keeps them.
 | Reads | `Platforms`, `Problems(Filter)`, `Problem(id)`, `ProblemID`, `Overview(now)`, `Accounts`, `Imports`. JSON names follow the pages' `store.js`. | [`read.go`](../../internal/store/read.go) |
 | Status | A problem's review status and whether it waits for a review are worked out by `statusOf`, never stored: the student's own status, else AC (with or without the editorial), else partial (a score above 0), else failed; it waits when it isn't `ac` and has no cause. Status and pending filters therefore run in Go after the query. | `statusOf`, `queryRows` |
 | Writes by the student | `SaveReview` writes `review` and replaces `review_cause` in one transaction. Nothing else writes those two tables. | [`write.go`](../../internal/store/write.go) |
+| Review queue | `review_task` holds one task a problem (due date, interval, answers), `review_log` every answer. `SyncTasks` adds a problem that belongs in the queue (anything not `ac`, or `ac` with a cause) due tomorrow and drops one that no longer does; it runs on open, on a review save and after an import. `Due` lists today's queue, `Grade` applies `Next` and logs it; 60 days means mastered (`due_at = 0`, stays out). Due dates fall at the local start of a day. | [`schedule.go`](../../internal/store/schedule.go), [`review.go`](../../internal/store/review.go), [`migrations/003_review.sql`](../../internal/store/migrations/003_review.sql) |
 | Writes by imports | `BeginImport` records a `running` run; `FinishImport(run, batch)` writes the batch and marks the run `ok` in one transaction; `FailImport` marks it `failed`. Imports never touch reviews. | `BeginImport`, `FinishImport`, `write`, `FailImport` |
 | Platforms and accounts | `AddPlatform` names a user's platform `custom-<n>`. `SetAccount` answers the account with that handle, adding it if new: a new handle is a new account, so old submissions keep their owner. | `AddPlatform`, `SetAccount` |
 
@@ -76,5 +77,7 @@ how the package keeps them.
 `TestSyncThenResyncKeepsReview`, `TestPasteTwiceAddsOnce`,
 `TestManualOnExistingProblemAddsSubmissionOnly`,
 `TestBadBatchFailsTheRunAndWritesNothing`, `TestImportRunLifecycle`,
-`TestResyncTakesNewVerdictOfSyncedOnly`.
+`TestResyncTakesNewVerdictOfSyncedOnly`, `TestNext`, `TestIntervalReachesSixtyAfterSixAnswers`,
+`TestDueAtIsTheStartOfADay`, `TestQueueEntryFollowsTheReview`, `TestGradeWalksTheIntervals`,
+`TestGradeLogsEveryAnswer`, `TestDueOrdersOverdueThenEasier`, `TestOpenSeedsTheQueueForStoredProblems`.
 Demo data through the same methods: `go test ./internal/seed`.

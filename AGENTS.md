@@ -30,7 +30,7 @@ a bug finds such a mistake.
 | `internal/source/codeforces` | Codeforces sync: API client (2 s pace, one retry after 5 s), submissions to a `store.Batch`. |
 | `internal/source/luogu` | Luogu sync through the site's own page JSON (1 s pace): records, tags, the enums in `/_lfe/config`. Needs the user's session cookie, kept in `luogu-cookie.json` (0600), never in the database. |
 | `internal/source/atcoder` | AtCoder sync through AtCoder Problems (1 s pace, one retry after 5 s): submissions, and names, contests and difficulties fetched only when new. |
-| `internal/store` | `algox.db` (SQLite): tables in `migrations/`, the only code that opens the file. |
+| `internal/store` | `algox.db` (SQLite): tables in `migrations/`, the only code that opens the file; also the review queue's schedule (`schedule.go`, `review.go`). |
 | `internal/appdir` | algox's data folder and atomic file writes. |
 | `build/` | Wails packaging per platform (icons, manifests, installers). |
 | `docs/` | Code standards, subsystem references, and product designs (`docs/product/`). |
