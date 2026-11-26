@@ -28,6 +28,7 @@ a bug finds such a mistake.
 | `internal/settings` | `settings.json`. |
 | `internal/seed` | `algox seed`: demo data in a folder of its own, never the real data folder. |
 | `internal/source/codeforces` | Codeforces sync: API client (2 s pace, one retry after 5 s), submissions to a `store.Batch`. |
+| `internal/source/atcoder` | AtCoder sync through AtCoder Problems (1 s pace, one retry after 5 s): submissions, and names, contests and difficulties fetched only when new. |
 | `internal/store` | `algox.db` (SQLite): tables in `migrations/`, the only code that opens the file. |
 | `internal/appdir` | algox's data folder and atomic file writes. |
 | `build/` | Wails packaging per platform (icons, manifests, installers). |

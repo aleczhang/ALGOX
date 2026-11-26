@@ -516,3 +516,21 @@ func (s *Store) AccountByID(id int64) (*Account, error) {
 	}
 	return nil, ErrNotFound
 }
+
+// KnownProblems answers the pids of a platform's stored problems.
+func (s *Store) KnownProblems(platformID string) (map[string]bool, error) {
+	rows, err := s.db.Query("SELECT pid FROM problem WHERE platform_id = ?", platformID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	known := map[string]bool{}
+	for rows.Next() {
+		var pid string
+		if err := rows.Scan(&pid); err != nil {
+			return nil, err
+		}
+		known[pid] = true
+	}
+	return known, rows.Err()
+}

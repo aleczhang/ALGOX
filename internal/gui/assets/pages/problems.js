@@ -22,7 +22,10 @@
     const platforms = await Store.platforms();
     const body = h("div");
     const search = h("input", { class: "field search", type: "search", placeholder: t("Search problem id, title or tag"), value: filter.q, "aria-label": t("Search") });
-    search.addEventListener("input", () => { filter.q = search.value; draw(); });
+    // Typing waits for a pause, and a draw that a newer one has overtaken
+    // drops its rows: otherwise a slower, wider search could land last.
+    let wait;
+    search.addEventListener("input", () => { filter.q = search.value; clearTimeout(wait); wait = setTimeout(draw, 150); });
 
     const bar = () => h("div", { class: "toolbar" },
       search,
@@ -32,8 +35,11 @@
     const top = h("div");
     const redraw = () => { top.replaceChildren(bar()); draw(); };
 
+    let seq = 0;
     async function draw() {
+      const mine = ++seq;
       const rows = await Store.problems(filter);
+      if (mine !== seq) return;
       if (!rows.length) { body.replaceChildren(h("div", { class: "card" }, h("div", { class: "note" }, t("No problem matches.")))); return; }
       body.replaceChildren(h("div", { class: "card" }, h("table", { class: "tbl" },
         h("thead", null, h("tr", null, ["Platform", "Problem", "Difficulty", "Status", "Submissions", "Last submitted", "Reviewed"].map(c => h("th", null, t(c))))),

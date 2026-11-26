@@ -141,7 +141,7 @@ func fakeCF(t *testing.T, release chan struct{}) *codeforces.Client {
 func TestSyncRoute(t *testing.T) {
 	h := dataHandler(t)
 	release := make(chan struct{})
-	h.Data.Sync = NewSyncer(fakeCF(t, release))
+	h.Data.Sync = NewSyncer(fakeCF(t, release), nil)
 
 	var accts []store.Account
 	if c := call(t, h, "POST", "/api/accounts", `{"platform":"codeforces","handle":" alice "}`, &accts); c != 200 || accts[0].Handle != "Alice" {

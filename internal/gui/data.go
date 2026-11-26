@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"algox/internal/appdir"
+	"algox/internal/source/atcoder"
 	"algox/internal/source/codeforces"
 	"algox/internal/store"
 )
@@ -33,7 +34,7 @@ func OpenData() Data {
 	if err != nil {
 		return Data{Problem: err.Error()}
 	}
-	return Data{Store: s, Sync: NewSyncer(codeforces.New())}
+	return Data{Store: s, Sync: NewSyncer(codeforces.New(), atcoder.New())}
 }
 
 // Close closes the database, if it is open.
@@ -148,8 +149,8 @@ func addPlatform(s *store.Store, r *http.Request) (any, error) {
 	return s.AddPlatform(in.Name, in.Engine, in.BaseURL)
 }
 
-// setAccount adds an account; a Codeforces handle is checked there first
-// and stored as Codeforces writes it.
+// setAccount adds an account; a Codeforces or AtCoder handle is checked on
+// its site first, and a Codeforces one is stored as Codeforces writes it.
 func (h *Handler) setAccount(s *store.Store, r *http.Request) (any, error) {
 	var in struct {
 		Platform string `json:"platform"`

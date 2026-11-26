@@ -45,7 +45,6 @@
     "Import": "导入",
     "The data can't be used: {e}": "数据不可用：{e}",
     "This page couldn't load: {e}": "页面加载失败：{e}",
-    "Sync is not ready yet": "同步功能还没做好",
     "Syncing…": "同步中…",
     "New platform": "新平台名称",
     "Add a platform for this OJ first": "请先为这个 OJ 添加平台",

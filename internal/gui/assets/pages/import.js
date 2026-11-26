@@ -32,10 +32,7 @@
             : t("Enter a handle to import every past submission"),
           [handle,
             h("button", { type: "button", class: "btn", onclick: run(async () => { await Store.setAccount(id, handle.value); App.toast(t("Saved")); App.render(); }) }, t("Save")),
-            // Only Codeforces syncs so far; AtCoder's button says it isn't ready.
-            !a ? "" : id === "codeforces"
-              ? h("button", { type: "button", class: "btn primary", disabled: busy, onclick: run(async () => { await Store.sync(a.id); App.toast(t("Syncing…")); App.render(); }) }, busy ? t("Syncing…") : t("Sync"))
-              : h("button", { type: "button", class: "btn primary", disabled: true, title: t("Sync is not ready yet") }, t("Sync"))]));
+            a ? h("button", { type: "button", class: "btn primary", disabled: busy, onclick: run(async () => { await Store.sync(a.id); App.toast(t("Syncing…")); App.render(); }) }, busy ? t("Syncing…") : t("Sync")) : ""]));
       }
       // While a sync runs, look again every 2 seconds until it ends.
       if (runs.some(r => r.result === "running")) {

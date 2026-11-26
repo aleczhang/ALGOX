@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"algox/internal/source/atcoder"
 	"algox/internal/source/codeforces"
 	"algox/internal/store"
 )
@@ -16,14 +17,15 @@ import (
 // Codeforces client's pace too.
 type Syncer struct {
 	CF *codeforces.Client
+	AC *atcoder.Client
 
 	mu      sync.Mutex
 	running map[int64]bool
 }
 
-// NewSyncer syncs through cf.
-func NewSyncer(cf *codeforces.Client) *Syncer {
-	return &Syncer{CF: cf, running: map[int64]bool{}}
+// NewSyncer syncs through the platforms' clients.
+func NewSyncer(cf *codeforces.Client, ac *atcoder.Client) *Syncer {
+	return &Syncer{CF: cf, AC: ac, running: map[int64]bool{}}
 }
 
 // errBusy is a sync asked for while one of the same account runs.
@@ -37,7 +39,7 @@ func (y *Syncer) Start(s *store.Store, accountID int64) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if a.Platform.ID != codeforces.PlatformID {
+	if a.Platform.ID != codeforces.PlatformID && a.Platform.ID != atcoder.PlatformID {
 		return 0, badRequest{errors.New("syncing " + a.Platform.Name + " is not ready yet")}
 	}
 	y.mu.Lock()
@@ -59,7 +61,13 @@ func (y *Syncer) Start(s *store.Store, accountID int64) (int64, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 		defer cancel()
 		now := func() int64 { return time.Now().Unix() }
-		_, err := codeforces.Sync(ctx, y.CF, s, accountID, now, func(run int64) { started <- run })
+		report := func(run int64) { started <- run }
+		var err error
+		if a.Platform.ID == atcoder.PlatformID {
+			_, err = atcoder.Sync(ctx, y.AC, s, accountID, now, report)
+		} else {
+			_, err = codeforces.Sync(ctx, y.CF, s, accountID, now, report)
+		}
 		failed <- err // read only when the run never started
 	}()
 	select {
@@ -73,14 +81,21 @@ func (y *Syncer) Start(s *store.Store, accountID int64) (int64, error) {
 // handle answers a handle as its platform writes it, checking the user
 // exists; platforms without a check keep it as typed.
 func (y *Syncer) handle(r *http.Request, platform, handle string) (string, error) {
-	if platform != codeforces.PlatformID || y == nil {
-		return handle, nil
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
-	h, err := y.CF.Handle(ctx, handle)
-	if err != nil {
-		return "", badRequest{err}
+	switch {
+	case platform == codeforces.PlatformID && y != nil && y.CF != nil:
+		h, err := y.CF.Handle(ctx, handle)
+		if err != nil {
+			return "", badRequest{err}
+		}
+		return h, nil
+	case platform == atcoder.PlatformID && y != nil && y.AC != nil:
+		h, err := y.AC.Handle(ctx, handle)
+		if err != nil {
+			return "", badRequest{err}
+		}
+		return h, nil
 	}
-	return h, nil
+	return handle, nil
 }
