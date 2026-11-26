@@ -45,11 +45,12 @@ App.page({
     const acc = h("div", { class: "card rows" });
     if (!o.accounts.length) acc.append(h("div", { class: "note" }, t("No account yet. Add one on the Import page.")));
     for (const a of o.accounts) {
-      const ok = !a.last || a.last.result === "ok";
+      const busy = a.last && a.last.result === "running";
+      const ok = !a.last || a.last.result !== "failed";
       acc.append(h("div", { class: "row" },
         h("div", { class: "l" }, h("div", { class: "n" }, a.platform.name, " · ", a.handle),
-          h("div", { class: "d" }, a.last && !ok ? a.last.error : t("{n} new").replace("{n}", a.last ? a.last.added : 0))),
-        h("div", { class: "r" }, h("span", { class: "dot " + (ok ? "ok" : "bad") }), h("span", { class: "muted" }, ui.ago(a.synced_at)))));
+          h("div", { class: "d" }, busy ? t("Syncing…") : !ok ? a.last.error : t("{n} new").replace("{n}", a.last ? a.last.added : 0))),
+        h("div", { class: "r" }, h("span", { class: "dot " + (busy ? "warn" : ok ? "ok" : "bad") }), h("span", { class: "muted" }, ui.ago(a.synced_at)))));
     }
     el.append(acc);
   },

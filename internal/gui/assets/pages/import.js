@@ -24,14 +24,22 @@
         // P0 shows one account a platform: the newest.
         const a = accounts.filter(x => x.platform.id === id).at(-1);
         const handle = h("input", { class: "field wide", value: a ? a.handle : "", placeholder: t("Handle"), "aria-label": t("Handle") });
-        const ok = !a || !a.last || a.last.result === "ok";
+        const busy = a && a.last && a.last.result === "running";
+        const ok = !a || !a.last || a.last.result !== "failed";
         box.append(row(p.name,
-          a ? [h("span", { class: "dot " + (ok ? "ok" : "bad") }), " ", ok ? t("Synced {t}, {n} problems").replace("{t}", ui.ago(a.synced_at)).replace("{n}", a.problems) : a.last.error]
+          a ? [h("span", { class: "dot " + (busy ? "warn" : ok ? "ok" : "bad") }), " ",
+            busy ? t("Syncing…") : ok ? t("Synced {t}, {n} problems").replace("{t}", ui.ago(a.synced_at)).replace("{n}", a.problems) : a.last.error]
             : t("Enter a handle to import every past submission"),
           [handle,
             h("button", { type: "button", class: "btn", onclick: run(async () => { await Store.setAccount(id, handle.value); App.toast(t("Saved")); App.render(); }) }, t("Save")),
-            // Syncing comes in the next stage; the button says so meanwhile.
-            a ? h("button", { type: "button", class: "btn primary", disabled: true, title: t("Sync is not ready yet") }, t("Sync")) : ""]));
+            // Only Codeforces syncs so far; AtCoder's button says it isn't ready.
+            !a ? "" : id === "codeforces"
+              ? h("button", { type: "button", class: "btn primary", disabled: busy, onclick: run(async () => { await Store.sync(a.id); App.toast(t("Syncing…")); App.render(); }) }, busy ? t("Syncing…") : t("Sync"))
+              : h("button", { type: "button", class: "btn primary", disabled: true, title: t("Sync is not ready yet") }, t("Sync"))]));
+      }
+      // While a sync runs, look again every 2 seconds until it ends.
+      if (runs.some(r => r.result === "running")) {
+        setTimeout(() => { if (App.view === "import") App.render(); }, 2000);
       }
       box.append(row(platforms.find(x => x.id === "luogu").name, t("How to import from Luogu is not decided yet. Add its problems by hand for now."),
         h("span", { class: "dot warn" })));
@@ -118,7 +126,7 @@
             h("td", { class: "muted" }, t({ sync: "Sync", paste: "Paste", manual: "Manual" }[r.kind])),
             h("td", { class: "num" }, r.fetched),
             h("td", { class: "num" }, r.added),
-            h("td", null, h("span", { class: "st" }, h("span", { class: "dot " + (r.result === "ok" ? "ok" : "bad") }), r.result === "ok" ? t("Done") : r.error))))))));
+            h("td", null, h("span", { class: "st" }, h("span", { class: "dot " + ({ ok: "ok", running: "warn" }[r.result] || "bad") }), { ok: t("Done"), running: t("Syncing…") }[r.result] || r.error))))))));
     },
   });
 })();

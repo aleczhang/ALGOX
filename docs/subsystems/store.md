@@ -37,6 +37,8 @@ how the package keeps them.
    - Submissions are `INSERT OR IGNORE`: a known `remote_id`, or for rows with
      no id the same `(problem_id, submitted_at, verdict)` (`submission_noid`),
      is skipped. `added` counts the rows written; `fetched` the rows given.
+     A skipped `api` submission whose verdict, score, time or memory changed
+     takes the new values (`updated_submissions`); pasted and manual ones never change.
    - A submission's platform and account come from the run, never the caller.
    - With an account, its `cursor` (when the batch has one) and `synced_at`
      are set.
@@ -73,5 +75,6 @@ how the package keeps them.
 `TestSetAccountNewHandleIsNewAccount`,
 `TestSyncThenResyncKeepsReview`, `TestPasteTwiceAddsOnce`,
 `TestManualOnExistingProblemAddsSubmissionOnly`,
-`TestBadBatchFailsTheRunAndWritesNothing`, `TestImportRunLifecycle`.
+`TestBadBatchFailsTheRunAndWritesNothing`, `TestImportRunLifecycle`,
+`TestResyncTakesNewVerdictOfSyncedOnly`.
 Demo data through the same methods: `go test ./internal/seed`.

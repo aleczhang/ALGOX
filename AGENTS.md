@@ -27,6 +27,7 @@ a bug finds such a mistake.
 | `internal/gui/assets` | The page: plain HTML/CSS/JS, embedded, no bundler. `pages/` holds one script per page; `store.js` is the pages' data, through `/api/*`. |
 | `internal/settings` | `settings.json`. |
 | `internal/seed` | `algox seed`: demo data in a folder of its own, never the real data folder. |
+| `internal/source/codeforces` | Codeforces sync: API client (2 s pace, one retry after 5 s), submissions to a `store.Batch`. |
 | `internal/store` | `algox.db` (SQLite): tables in `migrations/`, the only code that opens the file. |
 | `internal/appdir` | algox's data folder and atomic file writes. |
 | `build/` | Wails packaging per platform (icons, manifests, installers). |

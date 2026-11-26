@@ -5,9 +5,11 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"algox/internal/appdir"
+	"algox/internal/source/codeforces"
 	"algox/internal/store"
 )
 
@@ -17,6 +19,8 @@ import (
 type Data struct {
 	Store   *store.Store
 	Problem string
+	// Sync runs account syncs; nil means none can run.
+	Sync *Syncer
 }
 
 // OpenData opens algox.db in algox's data folder.
@@ -29,7 +33,7 @@ func OpenData() Data {
 	if err != nil {
 		return Data{Problem: err.Error()}
 	}
-	return Data{Store: s}
+	return Data{Store: s, Sync: NewSyncer(codeforces.New())}
 }
 
 // Close closes the database, if it is open.
@@ -61,7 +65,8 @@ func (h *Handler) dataRoutes() {
 	post("/api/problems/{id}/review", saveReview)
 	get("/api/overview", func(s *store.Store, _ *http.Request) (any, error) { return s.Overview(time.Now().Unix()) })
 	get("/api/accounts", func(s *store.Store, _ *http.Request) (any, error) { return s.Accounts() })
-	post("/api/accounts", setAccount)
+	post("/api/accounts", h.setAccount)
+	post("/api/accounts/{id}/sync", h.sync)
 	get("/api/imports", func(s *store.Store, _ *http.Request) (any, error) { return s.Imports() })
 	post("/api/import/paste", importPaste)
 	post("/api/import/manual", addManual)
@@ -82,6 +87,8 @@ func (h *Handler) withStore(code int, fn func(*store.Store, *http.Request) (any,
 		}
 		v, err := fn(h.Data.Store, r)
 		switch {
+		case errors.Is(err, errBusy):
+			http.Error(w, err.Error(), http.StatusConflict)
 		case errors.Is(err, store.ErrNotFound):
 			http.Error(w, err.Error(), http.StatusNotFound)
 		case errors.As(err, new(badRequest)):
@@ -107,7 +114,7 @@ func decode(r *http.Request, v any) error {
 func pathID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		return 0, badRequest{errors.New("bad problem id")}
+		return 0, badRequest{errors.New("bad id")}
 	}
 	return id, nil
 }
@@ -141,7 +148,9 @@ func addPlatform(s *store.Store, r *http.Request) (any, error) {
 	return s.AddPlatform(in.Name, in.Engine, in.BaseURL)
 }
 
-func setAccount(s *store.Store, r *http.Request) (any, error) {
+// setAccount adds an account; a Codeforces handle is checked there first
+// and stored as Codeforces writes it.
+func (h *Handler) setAccount(s *store.Store, r *http.Request) (any, error) {
 	var in struct {
 		Platform string `json:"platform"`
 		Handle   string `json:"handle"`
@@ -149,10 +158,35 @@ func setAccount(s *store.Store, r *http.Request) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	if _, err := s.SetAccount(in.Platform, in.Handle); err != nil {
+	in.Handle = strings.TrimSpace(in.Handle)
+	if in.Handle == "" {
+		return nil, badRequest{errors.New("enter a handle")}
+	}
+	handle, err := h.Data.Sync.handle(r, in.Platform, in.Handle)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.SetAccount(in.Platform, handle); err != nil {
 		return nil, err
 	}
 	return s.Accounts()
+}
+
+// sync starts an account's sync and answers its import's id; the page
+// follows it in /api/imports.
+func (h *Handler) sync(s *store.Store, r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	if h.Data.Sync == nil {
+		return nil, errors.New("syncing is off")
+	}
+	run, err := h.Data.Sync.Start(s, id)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int64{"run": run}, nil
 }
 
 // runImport records one quick import: begun and finished at once.

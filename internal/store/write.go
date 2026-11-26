@@ -198,11 +198,13 @@ type Batch struct {
 	Cursor *string `json:"cursor"`
 }
 
-// ImportResult is a finished import and how many problems it added; the
-// run's Added counts submissions.
+// ImportResult is a finished import, how many problems it added and how
+// many stored submissions took a new verdict; the run's Added counts new
+// submissions.
 type ImportResult struct {
-	Run           ImportRun `json:"run"`
-	AddedProblems int       `json:"added_problems"`
+	Run                ImportRun `json:"run"`
+	AddedProblems      int       `json:"added_problems"`
+	UpdatedSubmissions int       `json:"updated_submissions"`
 }
 
 // check refuses a batch with a row the tables would refuse, naming it.
@@ -236,7 +238,8 @@ func (b Batch) check() error {
 
 // FinishImport writes a batch for the running import run in one
 // transaction and marks the run ok. Problems and contests are upserted,
-// tags only added, and a submission already there is skipped. Reviews are
+// tags only added, and a submission already there is skipped, except that
+// a synced one takes its new verdict. Reviews are
 // never touched. When the batch can't be written the run is marked failed
 // with the reason, and the reason is returned.
 func (s *Store) FinishImport(run int64, b Batch, now int64) (*ImportResult, error) {
@@ -341,6 +344,23 @@ func (s *Store) write(r ImportRun, b Batch, now int64) (*ImportResult, error) {
 		}
 		if n, _ := out.RowsAffected(); n > 0 {
 			added++
+			continue
+		}
+		// A platform's verdict can change after the fact (system tests, a
+		// hack, a rejudge): a synced submission seen again takes the new one.
+		// Pasted and hand-entered rows are kept as they were.
+		if sub.Source == "api" && sub.RemoteID != nil {
+			out, err := tx.Exec(`UPDATE submission SET verdict = ?, verdict_raw = NULLIF(?, ''), score = ?, time_ms = ?, memory_kb = ?
+				WHERE platform_id = ? AND remote_id = ? AND source = 'api'
+				AND (verdict IS NOT ? OR verdict_raw IS NOT NULLIF(?, '') OR score IS NOT ? OR time_ms IS NOT ? OR memory_kb IS NOT ?)`,
+				sub.Verdict, sub.VerdictRaw, sub.Score, sub.TimeMS, sub.MemoryKB, platform, *sub.RemoteID,
+				sub.Verdict, sub.VerdictRaw, sub.Score, sub.TimeMS, sub.MemoryKB)
+			if err != nil {
+				return nil, fmt.Errorf("submission %d (%s): %w", i+1, sub.PID, err)
+			}
+			if n, _ := out.RowsAffected(); n > 0 {
+				res.UpdatedSubmissions++
+			}
 		}
 	}
 

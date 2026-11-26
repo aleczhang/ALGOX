@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"algox/internal/source/codeforces"
 	"algox/internal/store"
 )
 
@@ -110,5 +112,76 @@ func TestNoDatabaseLeavesSettingsWorking(t *testing.T) {
 	var st stateJSON
 	if c := call(t, h, "GET", "/api/state", "", &st); c != 200 || st.DataProblem == "" {
 		t.Errorf("state: %d %+v", c, st)
+	}
+}
+
+// fakeCF answers user.info for alice (as "Alice") and user.status with one
+// accepted submission, after release is closed.
+func fakeCF(t *testing.T, release chan struct{}) *codeforces.Client {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/user.info":
+			if strings.EqualFold(r.URL.Query().Get("handles"), "alice") {
+				w.Write([]byte(`{"status":"OK","result":[{"handle":"Alice"}]}`))
+			} else {
+				w.Write([]byte(`{"status":"FAILED","comment":"handles: User with handle nobody not found"}`))
+			}
+		case "/api/user.status":
+			<-release
+			w.Write([]byte(`{"status":"OK","result":[{"id":7,"creationTimeSeconds":100,"problem":{"contestId":4,"index":"A","name":"Watermelon","rating":800,"tags":["math"]},
+				"author":{"participantType":"PRACTICE"},"verdict":"OK","programmingLanguage":"C++17","timeConsumedMillis":15,"memoryConsumedBytes":0}]}`))
+		case "/api/contest.list":
+			w.Write([]byte(`{"status":"OK","result":[{"id":4,"name":"Codeforces Beta Round 4"}]}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return &codeforces.Client{Base: srv.URL + "/api", HTTP: srv.Client(), Gap: time.Millisecond, Retry: time.Millisecond}
+}
+
+func TestSyncRoute(t *testing.T) {
+	h := dataHandler(t)
+	release := make(chan struct{})
+	h.Data.Sync = NewSyncer(fakeCF(t, release))
+
+	var accts []store.Account
+	if c := call(t, h, "POST", "/api/accounts", `{"platform":"codeforces","handle":" alice "}`, &accts); c != 200 || accts[0].Handle != "Alice" {
+		t.Fatalf("account: %d %+v", c, accts)
+	}
+	if c := call(t, h, "POST", "/api/accounts", `{"platform":"codeforces","handle":"nobody"}`, nil); c != 400 {
+		t.Errorf("unknown user: %d", c)
+	}
+
+	var started struct{ Run int64 }
+	if c := call(t, h, "POST", "/api/accounts/1/sync", "", &started); c != 200 || started.Run == 0 {
+		t.Fatalf("sync: %d %+v", c, started)
+	}
+	if c := call(t, h, "POST", "/api/accounts/1/sync", "", nil); c != http.StatusConflict {
+		t.Errorf("second sync while running: %d", c)
+	}
+	var im []store.ImportRun
+	call(t, h, "GET", "/api/imports", "", &im)
+	if im[0].Result != "running" {
+		t.Errorf("run while fetching: %+v", im[0])
+	}
+	close(release)
+	deadline := time.Now().Add(5 * time.Second)
+	for im[0].Result == "running" && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+		call(t, h, "GET", "/api/imports", "", &im)
+	}
+	if im[0].Result != "ok" || im[0].Added != 1 {
+		t.Fatalf("run after fetching: %+v", im[0])
+	}
+	// The account is free again once its sync ends.
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		c := call(t, h, "POST", "/api/accounts/1/sync", "", nil)
+		if c == 200 || time.Now().After(deadline) {
+			if c != 200 {
+				t.Errorf("sync after the first ended: %d", c)
+			}
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

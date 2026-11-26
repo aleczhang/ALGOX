@@ -227,3 +227,34 @@ func TestImportRunLifecycle(t *testing.T) {
 		t.Errorf("account after a failed sync: %+v", as[0])
 	}
 }
+
+func TestResyncTakesNewVerdictOfSyncedOnly(t *testing.T) {
+	s, _ := open(t)
+	acct, _ := s.SetAccount("codeforces", "alice")
+	sync(t, s, acct, syncBatch(), 1000)
+	run, _ := s.BeginImport("paste", "codeforces", nil, 1100)
+	s.FinishImport(run, Batch{Submissions: []SubmissionIn{{PID: "4A", RemoteID: ptr("50"), SubmittedAt: 150, Verdict: "WA", Source: "paste"}}}, 1101)
+
+	// System tests turned 11 from AC to WA; seen again unchanged, 10 is no update.
+	b := syncBatch()
+	b.Submissions[1].Verdict, b.Submissions[1].VerdictRaw = "WA", "WRONG_ANSWER"
+	b.Submissions = append(b.Submissions, SubmissionIn{PID: "4A", RemoteID: ptr("50"), SubmittedAt: 150, Verdict: "AC", Source: "api"})
+	res := sync(t, s, acct, b, 2000)
+	if res.Run.Added != 0 || res.UpdatedSubmissions != 1 {
+		t.Errorf("resync: %+v", res)
+	}
+	d, _ := s.Problem(1)
+	got := map[string]string{}
+	for _, x := range d.Submissions {
+		got[*x.RemoteID] = x.Verdict
+	}
+	if got["11"] != "WA" || got["50"] != "WA" || d.Status != "failed" {
+		t.Errorf("verdicts %v, status %s", got, d.Status)
+	}
+	if at, _ := s.LastSubmittedAt(acct); at != 200 {
+		t.Errorf("last submitted at %d", at)
+	}
+	if k, _ := s.KnownContests("codeforces"); !k["4"] || len(k) != 1 {
+		t.Errorf("known contests %v", k)
+	}
+}

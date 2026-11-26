@@ -476,3 +476,43 @@ func (s *Store) ProblemID(platformID, pid string) (int64, error) {
 	}
 	return id, err
 }
+
+// LastSubmittedAt is the time of an account's newest stored submission, or
+// 0 when it has none.
+func (s *Store) LastSubmittedAt(accountID int64) (int64, error) {
+	var at int64
+	err := s.db.QueryRow("SELECT COALESCE(max(submitted_at), 0) FROM submission WHERE account_id = ?", accountID).Scan(&at)
+	return at, err
+}
+
+// KnownContests answers the remote ids of a platform's stored contests.
+func (s *Store) KnownContests(platformID string) (map[string]bool, error) {
+	rows, err := s.db.Query("SELECT remote_id FROM contest WHERE platform_id = ?", platformID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	known := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		known[id] = true
+	}
+	return known, rows.Err()
+}
+
+// AccountByID answers one account.
+func (s *Store) AccountByID(id int64) (*Account, error) {
+	as, err := s.Accounts()
+	if err != nil {
+		return nil, err
+	}
+	for i := range as {
+		if as[i].ID == id {
+			return &as[i], nil
+		}
+	}
+	return nil, ErrNotFound
+}

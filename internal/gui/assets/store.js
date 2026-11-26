@@ -78,6 +78,10 @@
       return api("/api/accounts", { platform: platformId, handle });
     },
 
+    // sync starts an account's sync in the background and answers its
+    // import's id; the import list shows it running until it ends.
+    async sync(accountId) { return (await api("/api/accounts/" + accountId + "/sync", {})).run; },
+
     // parseUrl names the platform and the problem id in a problem's link, or
     // answers null.
     parseUrl(url) {
