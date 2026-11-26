@@ -34,6 +34,9 @@ func Run(version string) error {
 		},
 		OnShutdown: page.Stop,
 	})
+	// The page's links to an OJ open in the user's browser: the window is a
+	// WebKit view, and a link asking for a new window has none to open in.
+	window.OpenURL = app.Browser.OpenURL
 	page.Start()
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{

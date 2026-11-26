@@ -81,6 +81,40 @@ func TestWebPageRoutesAreOnTheWindowOnly(t *testing.T) {
 	}
 }
 
+func TestOpenURLRouteOpensInTheUserBrowser(t *testing.T) {
+	home(t)
+	window := NewHandler("t", false, NewAppPage(NewHandler("t", true, nil, Data{})), Data{})
+	var opened []string
+	window.OpenURL = func(u string) error { opened = append(opened, u); return nil }
+
+	if code := call(t, window, "POST", "/api/open-url", `{"url":"https://www.luogu.com.cn/problem/P1001"}`, nil); code != http.StatusOK {
+		t.Fatalf("open: %d", code)
+	}
+	if len(opened) != 1 || opened[0] != "https://www.luogu.com.cn/problem/P1001" {
+		t.Fatalf("opened %q", opened)
+	}
+
+	// only an http or https address is opened, and a refused one opens nothing
+	for _, body := range []string{`{"url":"javascript:alert(1)"}`, `{"url":"file:///etc/passwd"}`, `{"url":"nonsense"}`} {
+		if code := call(t, window, "POST", "/api/open-url", body, nil); code != http.StatusBadRequest {
+			t.Fatalf("%s: %d, want 400", body, code)
+		}
+	}
+	if len(opened) != 1 {
+		t.Fatalf("opened %q", opened)
+	}
+
+	// a browser opens its own links, so its handler has no such route: only the
+	// file server's GET is left, which refuses a POST
+	if code := call(t, NewHandler("t", true, nil, Data{}), "POST", "/api/open-url", `{"url":"https://example.com/"}`, nil); code != http.StatusMethodNotAllowed {
+		t.Fatalf("browser: %d, want 405", code)
+	}
+	// and a window with nothing to open addresses with says so
+	if code := call(t, NewHandler("t", false, nil, Data{}), "POST", "/api/open-url", `{"url":"https://example.com/"}`, nil); code != http.StatusNotImplemented {
+		t.Fatalf("no opener: %d, want 501", code)
+	}
+}
+
 func freePort(t *testing.T) int {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

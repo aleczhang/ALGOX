@@ -48,6 +48,21 @@
       App._toast = setTimeout(() => { el.hidden = true; }, 1800);
     },
 
+    // link is an anchor to another site. The app's window is a WebKit view with
+    // no browser in it: a link that asks for a new window has none to open in
+    // (a click does nothing at all), and a plain one would replace ALGOX with
+    // the site. So in the window the click goes to Go (`POST /api/open-url`) and
+    // the site opens in the user's own browser; a browser opens it itself.
+    link(url, label, cls) {
+      const a = App.h("a", { class: cls, href: url, target: "_blank", rel: "noopener" }, label);
+      if (App.state && !App.state.web) a.addEventListener("click", e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        App.api("/api/open-url", { url }).catch(err => App.toast(err.message));
+      });
+      return a;
+    },
+
     // applyPrefs puts the theme and language of the saved settings in place.
     applyPrefs() {
       const s = App.state.settings;

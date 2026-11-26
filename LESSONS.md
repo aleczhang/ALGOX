@@ -10,6 +10,15 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-11-26: the detail page's "Open on Luogu" did nothing in the Mac app
+The link was `<a target="_blank">`. A WKWebView has no window to open one in:
+Wails implements `runOpenPanel` and the camera prompt but not
+`createWebViewWithConfiguration`, so the click was cancelled silently. The
+same link in a browser worked, which is why it shipped.
+Rule: a link to another site goes through `App.link()`, which asks Go
+(`POST /api/open-url`) in the window. Check a page's links in the app's own
+window, not only in a browser.
+
 ## 2026-11-25: the Mac app showed the prohibited icon
 The bundle was created on Windows, so `CFBundleExecutable` stayed `algox.exe` while `Contents/MacOS` held `algox`. macOS treats that as a broken app and draws the circle-slash, ignoring `icons.icns`.
 Rule: after the first `wails3 task common:update:build-assets`, `CFBundleExecutable` must equal `APP_NAME` with no `.exe`.

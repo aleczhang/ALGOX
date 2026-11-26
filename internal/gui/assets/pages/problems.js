@@ -91,7 +91,7 @@
       h("div", { class: "head" },
         h("button", { type: "button", class: "btn", onclick: back }, "‹ ", t("Back")),
         h("div", { class: "grow" }),
-        p.url ? h("a", { class: "btn", href: p.url, target: "_blank", rel: "noopener" }, t("Open on {p}").replace("{p}", p.platform.name)) : ""),
+        p.url ? App.link(p.url, t("Open on {p}").replace("{p}", p.platform.name), "btn") : ""),
       h("h1", null, h("span", { class: "pid" }, p.pid), " ", p.title),
       h("div", { class: "meta" },
         kv("Platform", p.platform.name),

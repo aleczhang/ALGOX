@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"net/http"
+	"net/url"
 
 	"algox/internal/settings"
 )
@@ -32,6 +33,10 @@ type Handler struct {
 	Page *AppPage
 	// Data is algox.db, or why it couldn't be opened.
 	Data Data
+	// OpenURL hands an address to the user's browser. The desktop app sets it
+	// to Wails' browser; it is nil in a browser and in `algox web`, where the
+	// page opens its own links.
+	OpenURL func(url string) error
 
 	mux *http.ServeMux
 }
@@ -42,6 +47,9 @@ func NewHandler(version string, web bool, page *AppPage, data Data) *Handler {
 	h.mux.HandleFunc("GET /api/state", h.state)
 	h.mux.HandleFunc("POST /api/settings", h.saveSettings)
 	h.dataRoutes()
+	if !web {
+		h.mux.HandleFunc("POST /api/open-url", h.openURL)
+	}
 	if !web && page != nil {
 		h.mux.HandleFunc("GET /api/web-page", h.webPage)
 		h.mux.HandleFunc("POST /api/web-page", h.setWebPage)
@@ -103,6 +111,35 @@ func (h *Handler) setWebPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, h.Page.Status())
+}
+
+// openURL opens an address in the user's own browser. The app's window is a
+// WebKit view with no browser in it: a link that asks for a new window has none
+// to open and does nothing at all, and a plain one would replace ALGOX with the
+// site. So the page sends the address here, and the site opens where the user
+// keeps their tabs. A browser opens the link itself and has no such route.
+func (h *Handler) openURL(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		URL string `json:"url"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<13)).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	u, err := url.Parse(req.URL)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		http.Error(w, "url: an http or https address", http.StatusBadRequest)
+		return
+	}
+	if h.OpenURL == nil {
+		http.Error(w, "opening addresses is not available here", http.StatusNotImplemented)
+		return
+	}
+	if err := h.OpenURL(u.String()); err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, struct{}{})
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
