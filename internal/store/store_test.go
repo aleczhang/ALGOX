@@ -92,7 +92,7 @@ func TestChecksRejectUnknownValues(t *testing.T) {
 		`INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', 1, 0, 'AC', 'web')`,
 		`UPDATE review SET status = 'done' WHERE problem_id = 1`,
 		`INSERT INTO review_cause (problem_id, cause) VALUES (1, 'tired')`,
-		`INSERT INTO problem (platform_id, pid, title, diff_level) VALUES ('codeforces', '1A', 'x', 8)`,
+		`INSERT INTO problem (platform_id, pid, title, diff_level) VALUES ('codeforces', '1A', 'x', 9)`,
 		`INSERT INTO import_run (platform_id, kind, started_at, result) VALUES ('codeforces', 'seed', 0, 'ok')`,
 	}
 	for _, q := range bad {
@@ -142,5 +142,70 @@ func TestBackupCopiesTheDatabase(t *testing.T) {
 	}
 	if fi, _ := os.Stat(path + ".bak-1"); fi.Mode().Perm() != 0o600 {
 		t.Fatalf("backup mode %v, want 0600", fi.Mode().Perm())
+	}
+}
+
+// v1 makes a database at schema version 1 with a little data, as algox
+// before the eight-level scale left it.
+func v1(t *testing.T) (*Store, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), FileName)
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only 001's tables, at version 1: the v2 rows are inserted here under
+	// the old seven levels.
+	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title, diff_raw, diff_level) VALUES
+		(1, 'codeforces', '4A', 'Watermelon', '1600', 4),
+		(2, 'atcoder', 'abc350_d', 'New Friends', '735', 2),
+		(3, 'luogu', 'P3372', '线段树 1', '普及+/提高', 4),
+		(4, 'codeforces', '1A', 'Theatre Square', NULL, 5),
+		(5, 'luogu', 'P1048', '采药', '普及−', 2)`)
+	exec(t, s, `INSERT INTO tag (id, name) VALUES (1, 'math')`)
+	exec(t, s, `INSERT INTO problem_tag VALUES (1, 1)`)
+	exec(t, s, `INSERT INTO submission (platform_id, remote_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', '7', 1, 100, 'AC', 'api')`)
+	exec(t, s, `INSERT INTO review (problem_id, updated_at) VALUES (1, 5)`)
+	exec(t, s, `INSERT INTO review_cause VALUES (1, 'overflow')`)
+	exec(t, s, "PRAGMA foreign_keys = OFF")
+	exec(t, s, "PRAGMA user_version = 1")
+	s.Close()
+	return nil, path
+}
+
+func TestMigrationRemapsLevelsAndKeepsRows(t *testing.T) {
+	_, path := v1(t)
+	s, err := Open(path) // migrates 1 -> 2
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if v, _ := s.Version(); v != 2 {
+		t.Fatalf("version %d, want 2", v)
+	}
+	want := map[int64]int{1: 5, 2: 3, 3: 5, 4: 6, 5: 2}
+	for id, level := range want {
+		var got int
+		if err := s.db.QueryRow("SELECT diff_level FROM problem WHERE id = ?", id).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != level {
+			t.Errorf("problem %d: level %d, want %d", id, got, level)
+		}
+	}
+	// The rows pointing at problem survived the rebuild.
+	if n := count(t, s, "SELECT count(*) FROM submission"); n != 1 {
+		t.Errorf("%d submissions after the rebuild", n)
+	}
+	if n := count(t, s, "SELECT count(*) FROM problem_tag"); n != 1 {
+		t.Errorf("%d problem tags after the rebuild", n)
+	}
+	if n := count(t, s, "SELECT count(*) FROM review_cause"); n != 1 {
+		t.Errorf("%d review causes after the rebuild", n)
+	}
+	// And the new level is allowed while nine is not.
+	exec(t, s, `UPDATE problem SET diff_level = 8 WHERE id = 1`)
+	if _, err := s.db.Exec(`UPDATE problem SET diff_level = 9 WHERE id = 1`); err == nil {
+		t.Error("level 9 was accepted")
 	}
 }

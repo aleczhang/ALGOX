@@ -91,7 +91,8 @@ func setup(t *testing.T) (*fakeCF, *Client, *store.Store) {
 func clock(at int64) func() int64 { return func() int64 { return at } }
 
 func TestLevelAndVerdict(t *testing.T) {
-	for rating, want := range map[int]int{0: 0, 800: 1, 999: 1, 1000: 2, 1599: 3, 1600: 4, 2299: 5, 2300: 6, 2699: 6, 2700: 7, 3500: 7} {
+	for rating, want := range map[int]int{0: 0, 800: 1, 999: 1, 1000: 2, 1199: 2, 1200: 3, 1399: 3, 1400: 4, 1599: 4,
+		1600: 5, 1799: 5, 1800: 6, 2099: 6, 2100: 7, 2499: 7, 2500: 8, 3500: 8} {
 		if got := Level(rating); got != want {
 			t.Errorf("Level(%d) = %d, want %d", rating, got, want)
 		}

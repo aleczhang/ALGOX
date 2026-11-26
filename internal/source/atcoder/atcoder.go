@@ -250,24 +250,26 @@ func Verdict(result string) string {
 	return "OTHER"
 }
 
-// Level is the unified level 1–7 of an estimated difficulty, 0 when there
+// Level is the unified level 1–8 of an estimated difficulty, 0 when there
 // is none (docs/product/p0.md, 统一难度档位: AtCoder's own estimates).
 func Level(d float64) int {
 	switch {
 	case d < 400:
 		return 1
-	case d < 800:
+	case d < 600:
 		return 2
-	case d < 1200:
+	case d < 800:
 		return 3
-	case d < 1600:
+	case d < 1000:
 		return 4
-	case d < 2000:
+	case d < 1200:
 		return 5
-	case d < 2400:
+	case d < 1400:
 		return 6
-	default:
+	case d < 1800:
 		return 7
+	default:
+		return 8
 	}
 }
 

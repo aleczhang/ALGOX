@@ -214,7 +214,7 @@ func (b Batch) check() error {
 			return fmt.Errorf("problem %d: no problem id", i+1)
 		}
 		if p.DiffLevel < 0 || p.DiffLevel > 7 {
-			return fmt.Errorf("problem %s: difficulty level %d is not 0–7", p.PID, p.DiffLevel)
+			return fmt.Errorf("problem %s: difficulty level %d is not 0–8", p.PID, p.DiffLevel)
 		}
 		if p.Contest != nil && strings.TrimSpace(p.Contest.RemoteID) == "" {
 			return fmt.Errorf("problem %s: its contest has no id", p.PID)

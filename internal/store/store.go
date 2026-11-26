@@ -4,6 +4,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"fmt"
@@ -119,30 +120,58 @@ func (s *Store) migrate(path string) error {
 			return fmt.Errorf("backup before migration: %w", err)
 		}
 	}
+	ctx := context.Background()
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	// A migration that rebuilds a table drops it, and with foreign_keys on
+	// SQLite would delete the rows pointing at it. So they are off for the
+	// whole run, and each migration checks the links before it commits.
+	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys=OFF"); err != nil {
+		return err
+	}
+	defer conn.ExecContext(ctx, "PRAGMA foreign_keys=ON")
 	for _, m := range ms[cur:] {
 		body, err := migrationFS.ReadFile("migrations/" + m.name)
 		if err != nil {
 			return err
 		}
-		if err := s.apply(m, string(body)); err != nil {
+		if err := apply(ctx, conn, m, string(body)); err != nil {
 			return fmt.Errorf("migration %s: %w", m.name, err)
 		}
 	}
 	return nil
 }
 
-// apply runs one migration and sets user_version in the same transaction,
-// so a failed one leaves the database as it was.
-func (s *Store) apply(m migration, body string) error {
-	tx, err := s.db.Begin()
+// apply runs one migration, checks the foreign keys and sets user_version,
+// all in one transaction: a failed one leaves the database as it was.
+func apply(ctx context.Context, conn *sql.Conn, m migration, body string) error {
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(body); err != nil {
+	if _, err := tx.ExecContext(ctx, body); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", m.version)); err != nil {
+	rows, err := tx.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		return err
+	}
+	var broken int
+	for rows.Next() {
+		broken++
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if broken > 0 {
+		return fmt.Errorf("%d rows point at a row that is gone", broken)
+	}
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", m.version)); err != nil {
 		return err
 	}
 	return tx.Commit()

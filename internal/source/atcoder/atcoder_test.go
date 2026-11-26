@@ -84,7 +84,8 @@ func clock(at int64) func() int64 { return func() int64 { return at } }
 func diff(d float64) *float64 { return &d }
 
 func TestLevelAndVerdict(t *testing.T) {
-	for d, want := range map[float64]int{-848: 1, 0: 1, 399: 1, 400: 2, 799: 2, 800: 3, 1200: 4, 1600: 5, 2000: 6, 2400: 7, 3200: 7} {
+	for d, want := range map[float64]int{-848: 1, 0: 1, 399: 1, 400: 2, 599: 2, 600: 3, 799: 3, 800: 4, 999: 4,
+		1000: 5, 1199: 5, 1200: 6, 1399: 6, 1400: 7, 1799: 7, 1800: 8, 3200: 8} {
 		if got := Level(d); got != want {
 			t.Errorf("Level(%v) = %d, want %d", d, got, want)
 		}
@@ -118,7 +119,7 @@ func TestFirstSyncFillsNamesAndContests(t *testing.T) {
 		t.Fatalf("result %+v", res)
 	}
 	d, _ := s.Problem(1)
-	if d.PID != "abc350_d" || d.Title != "New Friends" || d.DiffRaw != "735" || d.DiffLevel != 2 ||
+	if d.PID != "abc350_d" || d.Title != "New Friends" || d.DiffRaw != "735" || d.DiffLevel != 3 ||
 		d.URL != "https://atcoder.jp/contests/abc350/tasks/abc350_d" || d.Contest == nil || *d.Contest.DurationS != 6000 || d.Contest.Title != "AtCoder Beginner Contest 350" {
 		t.Errorf("problem %+v, contest %+v", d.Row, d.Contest)
 	}

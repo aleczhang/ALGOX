@@ -258,18 +258,18 @@ func Verdict(v string) string {
 	return "OTHER"
 }
 
-// Level is the unified level 1–7 of a rating, 0 for an unrated problem
+// Level is the unified level 1–8 of a rating, 0 for an unrated problem
 // (docs/product/p0.md, 统一难度档位).
 func Level(rating int) int {
 	if rating <= 0 {
 		return 0
 	}
-	for i, top := range []int{1000, 1300, 1600, 1900, 2300, 2700} {
+	for i, top := range []int{1000, 1200, 1400, 1600, 1800, 2100, 2500} {
 		if rating < top {
 			return i + 1
 		}
 	}
-	return 7
+	return 8
 }
 
 // inContest is whether a submission was made during its contest; nil when

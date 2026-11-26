@@ -22,7 +22,7 @@
     ["template", "Template not fluent"],
     ["unknown_algo", "Didn't know the algorithm"],
   ];
-  const LEVELS = ["Unknown", "Entry", "Junior−", "Junior/Senior−", "Junior+/Senior", "Senior+/Provincial−", "Provincial/NOI−", "NOI/NOI+/CTSC"];
+  const LEVELS = ["Unknown", "Entry", "Junior−", "Junior", "Junior+/Senior−", "Senior", "Senior+/Provincial−", "Provincial/NOI−", "NOI/NOI+/CTSC"];
 
   // known is the platforms as last fetched, for parseUrl.
   let known = [];

@@ -205,7 +205,7 @@ func fill(s *store.Store, now int64) error {
 		return err
 	}
 
-	round := cf("1907D", "Jumping Through Segments", "1400", 3, "binary search", "constructive algorithms")
+	round := cf("1907D", "Jumping Through Segments", "1400", 4, "binary search", "constructive algorithms")
 	round.Contest = &store.ContestIn{RemoteID: "1907", Title: "Codeforces Round 913 (Div. 3)", StartAt: ptr(at(40, 0)), DurationS: ptr(int64(8100))}
 	if err := run("sync", "codeforces", &cfAcct, at(30, 0), "api", []problem{
 		{cf("4A", "Watermelon", "800", 1, "brute force", "math"),
@@ -215,9 +215,9 @@ func fill(s *store.Store, now int64) error {
 		{cf("1A", "Theatre Square", "1000", 2, "math"),
 			[]sub{{days: 58, v: "WA", raw: "WRONG_ANSWER", ms: 30}, {days: 58, hours: 1, v: "AC", raw: "OK", ms: 30}},
 			&review{causes: []string{"overflow"}, minutes: 15, notes: "n、m 到 1e9，乘积超过 int，要用 long long。"}},
-		{cf("1352C", "K-th Not Divisible by n", "1200", 2, "binary search", "math"),
+		{cf("1352C", "K-th Not Divisible by n", "1200", 3, "binary search", "math"),
 			[]sub{{days: 35, v: "TLE", raw: "TIME_LIMIT_EXCEEDED", ms: 1000}, {days: 35, hours: 1, v: "AC", raw: "OK", ms: 31}}, nil},
-		{cf("1520D", "Same Differences", "1200", 2, "data structures", "hashing", "math"),
+		{cf("1520D", "Same Differences", "1200", 3, "data structures", "hashing", "math"),
 			[]sub{{days: 20, v: "TLE", raw: "TIME_LIMIT_EXCEEDED", ms: 2000}, {days: 20, hours: 1, v: "TLE", raw: "TIME_LIMIT_EXCEEDED", ms: 2000}}, nil},
 		{round, []sub{{days: 40, hours: 1, v: "WA", raw: "WRONG_ANSWER", ms: 62, inContest: yes()}}, nil},
 	}); err != nil {
@@ -233,14 +233,14 @@ func fill(s *store.Store, now int64) error {
 	}
 
 	if err := run("sync", "codeforces", &cfAcct, at(0, -2), "api", []problem{
-		{cf("1843E", "Tracking Segments", "1600", 4, "binary search", "brute force", "data structures"),
+		{cf("1843E", "Tracking Segments", "1600", 5, "binary search", "brute force", "data structures"),
 			[]sub{{days: 9, v: "WA", raw: "WRONG_ANSWER", ms: 140}, {days: 9, hours: 1, v: "WA", raw: "WRONG_ANSWER", ms: 156}, {days: 8, v: "AC", raw: "OK", ms: 187}},
 			&review{editorial: true, causes: []string{"wrong_idea"}, minutes: 90, notes: "答案对“第几次修改”单调，二分修改次数，再用前缀和检查每个区间。没想到二分答案。"}},
 	}); err != nil {
 		return err
 	}
 
-	abc350 := ac("abc350_d", "New Friends", "735", 2, "union find")
+	abc350 := ac("abc350_d", "New Friends", "735", 3, "union find")
 	abc350.Contest = &store.ContestIn{RemoteID: "abc350", Title: "AtCoder Beginner Contest 350", StartAt: ptr(at(12, 0)), DurationS: ptr(int64(6000))}
 	if err := run("sync", "atcoder", &acAcct, at(1, -5), "api", []problem{
 		{ac("abc086_a", "Product", "-1000", 1), []sub{{days: 50, v: "AC", raw: "AC", ms: 1}}, nil},
@@ -248,7 +248,7 @@ func fill(s *store.Store, now int64) error {
 			[]sub{{days: 30, v: "TLE", raw: "TLE", ms: 2205}, {days: 30, hours: 1, v: "AC", raw: "AC", ms: 6}},
 			&review{causes: []string{"complexity"}, minutes: 25, notes: "三重循环 2000³ 超时；枚举两种钞票，第三种直接算出来。"}},
 		{ac("dp_a", "Frog 1", "485", 2, "dp"), []sub{{days: 14, v: "AC", raw: "AC", ms: 12}}, nil},
-		{ac("dp_d", "Knapsack 1", "1074", 3, "dp"),
+		{ac("dp_d", "Knapsack 1", "1074", 5, "dp"),
 			[]sub{{days: 13, v: "WA", raw: "WA", ms: 25}, {days: 13, hours: 1, v: "AC", raw: "AC", ms: 28}},
 			&review{causes: []string{"overflow"}, minutes: 20, notes: "价值和到 1e11，dp 数组要用 long long。"}},
 		{abc350, []sub{{days: 12, hours: 1, v: "WA", raw: "WA", score: score(0), ms: 80, inContest: yes()}}, nil},
@@ -257,11 +257,11 @@ func fill(s *store.Store, now int64) error {
 	}
 
 	for _, p := range []problem{
-		{lg("P3372", "【模板】线段树 1", "普及+/提高", 4, "线段树"),
+		{lg("P3372", "【模板】线段树 1", "普及+/提高−", 4, "线段树"),
 			[]sub{{days: 7, v: "WA", score: score(70), ms: 420}, {days: 7, hours: 1, v: "AC", score: score(100), ms: 390}},
 			&review{causes: []string{"template", "overflow"}, minutes: 60, notes: "懒标记下传漏了左右儿子的长度；区间和要开 long long。"}},
 		{lg("P1048", "[NOIP2005 普及组] 采药", "普及−", 2, "动态规划", "背包"), []sub{{days: 25, v: "AC", score: score(100), ms: 20}}, nil},
-		{lg("P1219", "[USACO1.5] 八皇后 Checker Challenge", "普及/提高−", 3, "搜索", "回溯"), []sub{{days: 3, v: "TLE", score: score(80), ms: 1000}}, nil},
+		{lg("P1219", "[USACO1.5] 八皇后 Checker Challenge", "普及", 3, "搜索", "回溯"), []sub{{days: 3, v: "TLE", score: score(80), ms: 1000}}, nil},
 	} {
 		if err := run("manual", "luogu", nil, at(p.subs[0].days, p.subs[0].hours), "manual", []problem{p}); err != nil {
 			return err

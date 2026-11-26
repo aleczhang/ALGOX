@@ -28,7 +28,7 @@ how the package keeps them.
 2. **Import.** The caller calls `BeginImport`, fetches or parses, then
    `FinishImport` or `FailImport`. In `FinishImport`:
    - The batch is checked first (`Batch.check`): a problem needs a pid and a
-     level 0–7; a submission needs a pid, a time above 0, a known verdict and
+     level 0–8; a submission needs a pid, a time above 0, a known verdict and
      source. One bad row refuses the whole batch.
    - Contests and problems are upserted on `(platform_id, remote_id)` /
      `(platform_id, pid)`. An empty field never overwrites a stored one. A
