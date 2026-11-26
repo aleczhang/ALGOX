@@ -11,6 +11,12 @@
       return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
     },
 
+    // day shows a Unix time's date as 2026-05-01.
+    day(sec) {
+      const d = new Date(sec * 1000), p = n => String(n).padStart(2, "0");
+      return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+    },
+
     // ago shows a Unix time as how long ago it was.
     ago(sec) {
       if (!sec) return t("Never");

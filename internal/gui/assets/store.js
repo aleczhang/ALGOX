@@ -61,6 +61,10 @@
       });
     },
 
+    // stats answers the statistics page: the calendar, platforms, levels,
+    // results and causes.
+    async stats() { return api("/api/stats"); },
+
     // review answers the problems due today, longest overdue first.
     async review() { return api("/api/review"); },
 
