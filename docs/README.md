@@ -9,6 +9,7 @@ owns the question, and keep the fact there alone.
 | **Subsystem reference** | How does the code keep that decision: responsibilities, runtime paths, contracts, failure behavior? | [`subsystems/`](subsystems/) — [GUI app shell](subsystems/gui-shell.md), [Store](subsystems/store.md) |
 | **Code standards** | How is code written and checked here? | [`code-standards.md`](code-standards.md) |
 | **Lessons** | What did earlier work get wrong, and what rule would have caught it? | [`../LESSONS.md`](../LESSONS.md) |
+| **Ideas** | What is not decided yet: one row per idea, with why it is worth doing and what is already known about it | [`product/backlog.md`](product/backlog.md) |
 
 `README.md` at the root is the front door for a person who just arrived
 (what ALGOX is, how to run it); `AGENTS.md` is for a coding agent (layout,
@@ -16,7 +17,10 @@ commands, what a change has to carry). Neither holds design detail.
 
 ## Where each behaviour is described
 
-Find the behaviour, read its design, then follow the reference for the code.
+Find the behaviour, read its design, then follow the reference for the code. An
+idea that is not decided yet lives in [the backlog](product/backlog.md); once
+decided it is written into the design that owns the behaviour, and a new kind of
+behaviour gets its own page under `product/`.
 
 | Behaviour | Design | Code |
 | --- | --- | --- |

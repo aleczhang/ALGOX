@@ -16,6 +16,13 @@ updating the reference and describing the change.
 
 Write and review changes against the [code standards](docs/code-standards.md).
 
+## Ideas
+
+An idea that isn't decided yet goes in the [ideas pool](docs/product/backlog.md),
+one row with why it is worth doing and what is already known about it. It is
+written into the design that owns the behaviour only once it is decided — don't
+grow a phase page a list of "maybe later".
+
 ## Lessons
 
 Before changing code, read [LESSONS.md](LESSONS.md): what earlier work got
