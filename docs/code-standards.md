@@ -49,6 +49,10 @@
 
 ## Docs
 
+- Each question has one owner: what the product decides goes in
+  `docs/product/`, how the code keeps it in `docs/subsystems/`, what went wrong
+  in `LESSONS.md`. The map is [docs/README.md](README.md); link to the other
+  page instead of repeating it.
 - A design page's facts about another site or file (endpoints, ranges,
   field names) are checked with a real request or a read of the real file
   before the page is written. Where the source lists its own values, use
