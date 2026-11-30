@@ -82,7 +82,8 @@ App.page({
 
     el.append(h("div", { class: "sec" }, t("Pass rate by difficulty")),
       rows(h, st.byLevel.map(x => ({
-        name: ui.level(x.level),
+        name: h("span", { class: ui.lv(x.level) }, ui.level(x.level)),
+        lv: x.level,
         part: x.accepted,
         whole: x.total,
         text: x.accepted + " / " + x.total,
@@ -107,17 +108,20 @@ App.page({
         h("div", { class: "row" },
           h("div", { class: "l" }, h("div", { class: "n" }, x.name)),
           h("div", { class: "r" },
-            bar(h, x.part, x.whole),
+            bar(h, x.part, x.whole, x.lv),
             h("span", { class: "num", title: x.title || null }, x.text)))));
     }
 
     function stat(h, k, v) {
       return h("div", { class: "card stat" }, h("div", { class: "k" }, t(k)), h("div", { class: "v" }, v));
     }
-    // bar is a proportion, like the Overview's platform split.
-    function bar(h, part, whole) {
+    // bar is a proportion, like the Overview's platform split. With a level it
+    // is painted that level's colour: the bars answer "how much of this band",
+    // and the bands already have colours.
+    function bar(h, part, whole, level) {
       return h("div", { class: "bar", title: part + " / " + whole },
-        h("i", { style: "width:" + Math.round(100 * part / Math.max(1, whole)) + "%" }));
+        h("i", { class: level != null ? "lv-fill" + level : null,
+          style: "width:" + Math.round(100 * part / Math.max(1, whole)) + "%" }));
     }
   },
 });

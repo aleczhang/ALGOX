@@ -29,6 +29,16 @@
   --shadow: 0 16px 44px rgba(20, 22, 30, .16), 0 2px 8px rgba(20, 22, 30, .06), 0 0 0 .5px rgba(20, 22, 30, .1);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* The eight difficulty levels are Luogu's own, so they carry Luogu's own
+     colours: its palette tokens (pink, orange, gold, green, cyan, blue,
+     purple, lapis) in the order its difficulty labels use them. A problem on
+     any platform is painted by these, since the levels are already one scale.
+     Luogu also uses these as text, but on its own tinted labels; as 12.5px
+     text on white, five of them are under 3:1 (gold is 1.6:1), so those five
+     are the same hue at the first lightness that reaches 3:1 — the rest are
+     Luogu's exact values, which already pass. */
+  --lv0: #949494; --lv1: #fe4c61; --lv2: #cd840e; --lv3: #bb8e10;
+  --lv4: #47a916; --lv5: #10a5a5; --lv6: #3498db; --lv7: #9d3dcf; --lv8: #0e1d69;
   --side-w: 212px;
   --top-h: 46px;
   color-scheme: light;
@@ -45,6 +55,10 @@
     --accent: #a5b4fc; --accent-soft: #2b2c47; --accent-fg: #14142a;
     --logo-bg: #ededf1; --logo-edge: rgba(0, 0, 0, .08); --logo-fg: #1c1c21; --logo-check: #71717a;
     --green: #6fd99b; --red: #f28b82; --amber: #f2b544; --faint: #56565f;
+    /* Luogu's hues, lifted: on the dark ground the indigo of the hardest level
+       is 1.1:1, so every one is the same hue at a lightness that passes. */
+    --lv0: #8e8e96; --lv1: #ff7b84; --lv2: #ffa84a; --lv3: #ffd24d;
+    --lv4: #6fd94a; --lv5: #3fd6d6; --lv6: #5cb3f0; --lv7: #b980f0; --lv8: #8b9bd0;
     --shadow: 0 16px 44px rgba(0, 0, 0, .5), 0 0 0 .5px rgba(255, 255, 255, .08);
     color-scheme: dark;
   }
@@ -58,6 +72,9 @@
   --accent: #a5b4fc; --accent-soft: #2b2c47; --accent-fg: #14142a;
   --logo-bg: #ededf1; --logo-edge: rgba(0, 0, 0, .08); --logo-fg: #1c1c21; --logo-check: #71717a;
   --green: #6fd99b; --red: #f28b82; --amber: #f2b544; --faint: #56565f;
+  /* the same lift as the system's dark theme above */
+  --lv0: #8e8e96; --lv1: #ff7b84; --lv2: #ffa84a; --lv3: #ffd24d;
+  --lv4: #6fd94a; --lv5: #3fd6d6; --lv6: #5cb3f0; --lv7: #b980f0; --lv8: #8b9bd0;
   --shadow: 0 16px 44px rgba(0, 0, 0, .5), 0 0 0 .5px rgba(255, 255, 255, .08);
   color-scheme: dark;
 }
@@ -159,6 +176,18 @@ body.mac.window .top { height: 50px; padding-top: 2px; }
 
 /* the practice pages */
 .muted { color: var(--muted); }
+/* a difficulty level in its own colour: ui.diff, the difficulty chips and the
+   statistics bars */
+.lv { font-weight: 500; }
+.lv0 { color: var(--lv0); } .lv1 { color: var(--lv1); } .lv2 { color: var(--lv2); }
+.lv3 { color: var(--lv3); } .lv4 { color: var(--lv4); } .lv5 { color: var(--lv5); }
+.lv6 { color: var(--lv6); } .lv7 { color: var(--lv7); } .lv8 { color: var(--lv8); }
+.dot.lv0 { background: var(--lv0); } .dot.lv1 { background: var(--lv1); } .dot.lv2 { background: var(--lv2); }
+.dot.lv3 { background: var(--lv3); } .dot.lv4 { background: var(--lv4); } .dot.lv5 { background: var(--lv5); }
+.dot.lv6 { background: var(--lv6); } .dot.lv7 { background: var(--lv7); } .dot.lv8 { background: var(--lv8); }
+.bar i.lv-fill0 { background: var(--lv0); } .bar i.lv-fill1 { background: var(--lv1); } .bar i.lv-fill2 { background: var(--lv2); }
+.bar i.lv-fill3 { background: var(--lv3); } .bar i.lv-fill4 { background: var(--lv4); } .bar i.lv-fill5 { background: var(--lv5); }
+.bar i.lv-fill6 { background: var(--lv6); } .bar i.lv-fill7 { background: var(--lv7); } .bar i.lv-fill8 { background: var(--lv8); }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .accent { color: var(--accent); }
 .pid { font: 500 12px var(--code); color: var(--fg-2); }
@@ -188,10 +217,11 @@ body.mac.window .top { height: 50px; padding-top: 2px; }
 .field.wide { width: 160px; }
 .field.full { width: 100%; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { height: 26px; padding: 0 10px; border-radius: 13px; background: var(--pill); font-size: 12.5px; color: var(--ctl-fg); }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: var(--pill); font-size: 12.5px; color: var(--ctl-fg); }
 .chip:hover { background: var(--pill-hover); }
 .chip.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
-.chip .num { margin-right: 4px; opacity: .55; font-variant-numeric: tabular-nums; }
+.chip .num { opacity: .55; font-variant-numeric: tabular-nums; }
+.chip .dot { flex: none; }
 .tbl { width: 100%; border-collapse: collapse; }
 .tbl th { padding: 9px 12px; font-size: 11.5px; font-weight: 500; color: var(--muted); text-align: left; white-space: nowrap; border-bottom: .5px solid var(--line); }
 .tbl td { padding: 9px 12px; vertical-align: top; border-top: .5px solid var(--line-2); }

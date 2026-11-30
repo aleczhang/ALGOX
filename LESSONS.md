@@ -10,6 +10,18 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-11-30: a site's palette is designed for its own label, not for our text
+Difficulty levels took Luogu's colours, and Luogu's own values are what
+`/_lfe/config` names — pink, orange, gold, green, cyan, blue, purple, lapis.
+Painted as 12.5px text on white, five of the eight are under 3:1 (gold is
+1.63:1, green 2.27:1): Luogu uses them on tinted labels, at its own sizes.
+The five are the same hue at the first lightness that reaches 3:1; the rest are
+Luogu's exact values, which already pass; the dark theme gets a lifted set of
+its own (the hardest level's indigo is 1.1:1 on the dark ground).
+Rule: borrowing a colour from another product means measuring it in the place
+we put it — contrast against *our* background at *our* text size — not copying
+the hex and assuming it carries.
+
 ## 2026-11-30: a catalogue's `title` was the entry's heading, not the title
 AtCoder problems showed "H. Pac-Takahashi" for abc301_e (reported from a real
 sync). `problems.json` has both `title` and `name`: `title` is

@@ -30,6 +30,11 @@
     causeLabel(v) { return t((Store.CAUSES.find(s => s[0] === v) || [, v])[1]); },
     level(n) { return t(Store.LEVELS[n] || "Unknown"); },
 
+    // lv is a level's class for its colour: the eight levels are Luogu's own,
+    // so they are painted Luogu's colours (app.css, --lv0 to --lv8), and the
+    // same level is the same colour whatever platform it came from.
+    lv(n) { return "lv" + (n >= 0 && n <= 8 ? n : 0); },
+
     // status is a problem's status: a dot of its color and its name.
     status(v) {
       const tone = { ac: "ok", ac_editorial: "info", partial: "warn", failed: "bad", planned: "" }[v];
@@ -42,10 +47,13 @@
       return h("span", { class: "st" }, h("span", { class: "dot " + tone }), s.verdict, s.score != null && s.verdict !== "AC" ? " · " + s.score : "");
     },
 
-    // diff is a problem's level and the platform's own difficulty.
+    // diff is a problem's level in its own colour, and the platform's own
+    // difficulty beside it in the quiet grey.
     diff(r) {
       if (!r.diff_level && !r.diff_raw) return h("span", { class: "muted" }, "—");
-      return h("span", null, ui.level(r.diff_level), r.diff_raw && r.platform.id !== "luogu" && Number(r.diff_raw) >= 0 ? h("span", { class: "muted" }, " " + r.diff_raw) : "");
+      return h("span", null,
+        h("span", { class: ui.lv(r.diff_level) }, ui.level(r.diff_level)),
+        r.diff_raw && r.platform.id !== "luogu" && Number(r.diff_raw) >= 0 ? h("span", { class: "muted" }, " " + r.diff_raw) : "");
     },
 
     // gap says whether a problem's own catalogue was never read: it has no
@@ -54,13 +62,15 @@
 
     // chips is a row of toggles; picked is an array changed in place. An
     // option is [value, label], or [value, label, num] to show a number first
-    // (a level's 1-8), because the names alone are long and easy to confuse.
+    // (a level's 1-8), because the names alone are long and easy to confuse;
+    // [value, label, num, level] also puts a dot of that level's colour in
+    // front, which is how the difficulty filters say which level is which.
     chips(options, picked, onchange) {
       const box = h("div", { class: "chips" });
-      const draw = () => box.replaceChildren(...options.map(([v, label, num]) => h("button", {
+      const draw = () => box.replaceChildren(...options.map(([v, label, num, level]) => h("button", {
         type: "button", class: "chip" + (picked.includes(v) ? " on" : ""), "aria-pressed": String(picked.includes(v)),
         onclick: () => { const i = picked.indexOf(v); if (i >= 0) picked.splice(i, 1); else picked.push(v); draw(); onchange && onchange(); },
-      }, num ? h("span", { class: "num" }, num) : "", t(label))));
+      }, level != null && level !== "" ? h("span", { class: "dot " + ui.lv(level) }) : "", num ? h("span", { class: "num" }, num) : "", t(label))));
       draw();
       return box;
     },
