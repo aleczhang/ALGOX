@@ -198,3 +198,59 @@ func TestOpenSeedsTheQueueForStoredProblems(t *testing.T) {
 		t.Errorf("problem 1 was queued: %v", ids)
 	}
 }
+
+func TestTheReviewFloorKeepsLowLevelProblemsOut(t *testing.T) {
+	s := fixture(t)
+	// Five problems, all unpassed: levels 1, 2, 0, 1 and 1. 4 has a cause and
+	// 5 has a review that used the editorial, which is what keeps them in.
+	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title, diff_level) VALUES (4, 'codeforces', '4B', 'Before an Exam', 1)`)
+	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title, diff_level) VALUES (5, 'codeforces', '4C', 'Registration', 1)`)
+	// 1 failed for good: the fixture's later AC would keep it out as passed.
+	exec(t, s, `DELETE FROM submission WHERE problem_id = 1 AND verdict = 'AC'`)
+	exec(t, s, `UPDATE problem SET diff_level = 2 WHERE id = 2`)
+	// Only the level decides for 2: the fixture's cause would keep it in.
+	exec(t, s, `DELETE FROM review_cause WHERE problem_id = 2`)
+	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', 1, 100, 'WA', 'manual')`)
+	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', 3, 100, 'WA', 'manual')`)
+	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', 4, 100, 'WA', 'manual')`)
+	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', 5, 100, 'AC', 'manual')`)
+	exec(t, s, `INSERT INTO review (problem_id, used_editorial, updated_at) VALUES (5, 1, 100)`)
+	exec(t, s, `INSERT INTO review (problem_id, updated_at) VALUES (4, 100)`)
+	exec(t, s, `INSERT INTO review_cause VALUES (4, 'wrong_idea')`)
+
+	queued := func() []int64 {
+		t.Helper()
+		var out []int64
+		for id := range tasks(t, s) {
+			out = append(out, id)
+		}
+		return out
+	}
+	has := func(floor int, want ...int64) {
+		t.Helper()
+		if err := s.SetReviewFloor(floor); err != nil {
+			t.Fatal(err)
+		}
+		got := queued()
+		if len(got) != len(want) {
+			t.Fatalf("floor %d queued %v, want %v", floor, got, want)
+		}
+		for _, id := range want {
+			if _, ok := tasks(t, s)[id]; !ok {
+				t.Fatalf("floor %d: problem %d is out of the queue", floor, id)
+			}
+		}
+	}
+	// 1 入门 alone is out; 2 普及− is above it, 3 has no level (暂无评定, which
+	// is not easy), 4 has a cause, 5 used the editorial.
+	has(1, 2, 3, 4, 5)
+	// A floor of 2 takes 普及− with it.
+	has(2, 3, 4, 5)
+	// Off is every problem again, including the 入门 one.
+	has(0, 1, 2, 3, 4, 5)
+	// And back on, which is what saving the setting does.
+	has(1, 2, 3, 4, 5)
+	if err := s.SetReviewFloor(9); err == nil {
+		t.Error("a floor of 9 was accepted")
+	}
+}

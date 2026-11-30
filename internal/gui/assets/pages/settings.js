@@ -1,6 +1,6 @@
-// Settings: General (theme, language) and Browser access. Browser access is
-// drawn in the desktop window only: its route (/api/web-page) isn't on a
-// browser's API.
+// Settings: General (theme, language, review floor) and Browser access.
+// Browser access is drawn in the desktop window only: its route
+// (/api/web-page) isn't on a browser's API.
 App.page({
   id: "settings",
   title: "Settings",
@@ -22,11 +22,21 @@ App.page({
     }
 
     const s = App.state.settings;
+    // The floor is a level number: a segmented switch of 9 buttons reads as
+    // "difficulty up to N", and the row's description names the level it means.
+    const floor = Number(s.review_floor) || 0;
+    const floorDesc = floor === 0
+      ? t("Every problem that isn't passed joins the queue.")
+      : t("Problems at {n} ({name}) and below skip the queue, unless you wrote a cause or used the editorial for one.")
+        .replace("{n}", String(floor)).replace("{name}", t(Store.LEVELS[floor]));
     el.append(
       h("div", { class: "sec" }, t("General")),
       h("div", { class: "card rows" },
         row("Theme", "Light, dark, or the system's", App.seg([["auto", "System"], ["light", "Light"], ["dark", "Dark"]], s.theme, v => save({ theme: v }))),
-        row("Language", "The language of the app's text", App.seg([["auto", "System"], ["zh", "中文"], ["en", "English"]], s.lang, v => save({ lang: v })))),
+        row("Language", "The language of the app's text", App.seg([["auto", "System"], ["zh", "中文"], ["en", "English"]], s.lang, v => save({ lang: v }))),
+        row("Skip reviewing", floorDesc, App.seg([["0", "Off", "Nothing is skipped"]].concat(
+          Store.LEVELS.map((n, i) => i ? [String(i), String(i), n] : null).filter(Boolean)),
+          String(floor), v => save({ review_floor: Number(v) })))),
       App.state.problem ? h("div", { class: "note bad" }, App.state.problem) : "");
 
     el.append(h("div", { class: "sec" }, t("Browser access")));

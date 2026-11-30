@@ -17,10 +17,19 @@ type Settings struct {
 	Theme string `json:"theme"`
 	// Lang is "auto" (follow the system), "zh" or "en".
 	Lang string `json:"lang"`
+	// ReviewFloor is the highest difficulty level that stays out of the
+	// review queue: 1 keeps 入门 out of it, 0 keeps everything. A problem at or
+	// below it is reviewed only if the student wrote a cause or used the
+	// editorial for it (docs/product/p1.md, 复习队列).
+	ReviewFloor int `json:"review_floor"`
 }
 
-// Default is what a fresh install starts with.
-func Default() Settings { return Settings{Theme: "auto", Lang: "auto"} }
+// Default is what a fresh install starts with: 入门 problems are not worth a
+// review queue of their own.
+func Default() Settings { return Settings{Theme: "auto", Lang: "auto", ReviewFloor: 1} }
+
+// LevelCount is how many difficulty levels there are (0 暂无评定 to 8).
+const LevelCount = 8
 
 var themes = map[string]bool{"auto": true, "light": true, "dark": true}
 var langs = map[string]bool{"auto": true, "zh": true, "en": true}
@@ -32,6 +41,9 @@ func (s Settings) Check() error {
 	}
 	if !langs[s.Lang] {
 		return fmt.Errorf("unknown language %q", s.Lang)
+	}
+	if s.ReviewFloor < 0 || s.ReviewFloor > LevelCount {
+		return fmt.Errorf("unknown review floor %d", s.ReviewFloor)
 	}
 	return nil
 }

@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -27,6 +28,25 @@ var migrationFS embed.FS
 // Store is an open algox.db.
 type Store struct {
 	db *sql.DB
+	// review is the highest difficulty level kept out of the review queue;
+	// settings.json's review_floor, applied by SetReviewFloor.
+	review atomic.Int32
+}
+
+// reviewFloor is the highest difficulty level kept out of the review queue,
+// 0 for none.
+func (s *Store) reviewFloor() int { return int(s.review.Load()) }
+
+// SetReviewFloor sets the highest difficulty level kept out of the review
+// queue (0 keeps everything in) and brings the queue up to date with it: a
+// problem at or below it leaves the queue now, and one above it joins.
+func (s *Store) SetReviewFloor(level int) error {
+	if level < 0 || level > 8 {
+		return fmt.Errorf("unknown review floor %d", level)
+	}
+	s.review.Store(int32(level))
+	_, _, err := s.SyncTasks(time.Now())
+	return err
 }
 
 // builtins are the platforms every database has.

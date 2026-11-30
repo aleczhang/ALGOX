@@ -102,6 +102,14 @@ func (h *Handler) saveSettings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	// The review queue follows the floor: problems at or below it leave now,
+	// ones above it join.
+	if h.Data.Store != nil {
+		if err := h.Data.Store.SetReviewFloor(s.ReviewFloor); err != nil {
+			http.Error(w, "saved, but the review queue could not be updated: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
 	writeJSON(w, h.stateNow())
 }
 

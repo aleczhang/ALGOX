@@ -33,15 +33,21 @@ type DueItem struct {
 
 // inQueue says whether a problem belongs in the review queue: anything not
 // accepted, and an accepted problem the student once got stuck on
-// (docs/product/p1.md, 谁进队列).
-func inQueue(f facts) bool {
+// (docs/product/p1.md, 谁进队列). A problem at or below the review floor stays
+// out — its level says a revisit is worth nothing — unless the student wrote a
+// cause or used the editorial for it, which says otherwise. Level 0 is 暂无评定,
+// not easy, so it is never skipped.
+func inQueue(f facts, floor int) bool {
 	status, _ := statusOf(f)
-	return (status != "ac" && status != Planned) || f.causes > 0
+	if !((status != "ac" && status != Planned) || f.causes > 0) {
+		return false
+	}
+	return !(floor > 0 && f.diffLevel >= 1 && f.diffLevel <= floor && f.causes == 0 && !f.usedEditorial)
 }
 
 // taskFacts selects what inQueue needs for every problem.
 const taskFactsSQL = `
-SELECT p.id,
+SELECT p.id, p.diff_level,
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.verdict = 'AC'),
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.score > 0),
        r.status, COALESCE(r.used_editorial, 0),
@@ -56,6 +62,9 @@ LEFT JOIN review_task t ON t.problem_id = p.id
 // SyncTasks brings the queue up to date with the problems and their
 // reviews: a problem that belongs in the queue joins it, due tomorrow; one
 // that no longer belongs leaves. A mastered problem stays out.
+//
+// The review floor is part of "belongs": lowering it (or raising it) is
+// applied by SetReviewFloor, which runs this again.
 func (s *Store) SyncTasks(now time.Time) (added, removed int, err error) {
 	rows, err := s.db.Query(taskFactsSQL)
 	if err != nil {
@@ -71,11 +80,11 @@ func (s *Store) SyncTasks(now time.Time) (added, removed int, err error) {
 	var entries []entry
 	for rows.Next() {
 		var e entry
-		if err := rows.Scan(&e.id, &e.f.hasAC, &e.f.hasScore, &e.f.stored, &e.f.usedEditorial, &e.f.causes, &e.f.plannedAt, &e.hasTask, &e.dueAt); err != nil {
+		if err := rows.Scan(&e.id, &e.f.diffLevel, &e.f.hasAC, &e.f.hasScore, &e.f.stored, &e.f.usedEditorial, &e.f.causes, &e.f.plannedAt, &e.hasTask, &e.dueAt); err != nil {
 			rows.Close()
 			return 0, 0, err
 		}
-		e.inQueue = inQueue(e.f)
+		e.inQueue = inQueue(e.f, s.reviewFloor())
 		entries = append(entries, e)
 	}
 	rows.Close()

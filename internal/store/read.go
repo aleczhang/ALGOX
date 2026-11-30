@@ -117,6 +117,7 @@ func (s *Store) Platforms() ([]Platform, error) {
 // facts are what statusOf needs to know of a problem.
 type facts struct {
 	hasAC, hasScore bool
+	diffLevel       int
 	stored          *string // review.status
 	usedEditorial   bool
 	causes          int

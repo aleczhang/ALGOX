@@ -34,10 +34,12 @@
       return el;
     },
 
-    // seg is the app's segmented switch (no native <select>).
+    // seg is the app's segmented switch (no native <select>). An option is
+    // [value, label] or [value, label, title]: a short label (a level's number,
+    // which is how the app names levels) with its full name on hover.
     seg(options, value, onpick) {
-      return App.h("div", { class: "seg", role: "radiogroup" }, options.map(([v, label]) =>
-        App.h("button", { type: "button", role: "radio", "aria-checked": String(v === value), class: v === value ? "on" : null, onclick: () => v !== value && onpick(v) }, t(label))));
+      return App.h("div", { class: "seg", role: "radiogroup" }, options.map(([v, label, title]) =>
+        App.h("button", { type: "button", role: "radio", "aria-checked": String(v === value), class: v === value ? "on" : null, title: title && t(title), onclick: () => v !== value && onpick(v) }, t(label))));
     },
 
     toast(msg) {

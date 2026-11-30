@@ -3,6 +3,8 @@ package gui
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -528,5 +530,66 @@ func TestRefreshAndGapsRoutes(t *testing.T) {
 	}
 	if c := call(t, h, "POST", "/api/problems/999/refresh", "{}", nil); c != 404 {
 		t.Errorf("refreshing a problem that isn't there: %d, want 404", c)
+	}
+}
+
+func TestSavingTheReviewFloorReshapesTheQueue(t *testing.T) {
+	h := dataHandler(t)
+	s := h.Data.Store
+	// A 普及− problem that failed: at a floor of 1 it stays in the queue.
+	run, err := s.BeginImport("paste", "codeforces", nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.FinishImport(run, store.Batch{
+		Problems:    []store.ProblemIn{{PID: "1A", Title: "Theatre Square", DiffLevel: 2}},
+		Submissions: []store.SubmissionIn{{PID: "1A", SubmittedAt: 100, Verdict: "WA", Source: "paste"}},
+	}, 2); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.Problems(store.Filter{})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("problems: %v %v", rows, err)
+	}
+	id := rows[0].ID
+	save := func(floor int) {
+		t.Helper()
+		body := fmt.Sprintf(`{"theme":"auto","lang":"auto","review_floor":%d}`, floor)
+		if code := call(t, h, "POST", "/api/settings", body, nil); code != 200 {
+			t.Fatalf("review_floor %d: %d", floor, code)
+		}
+	}
+	queued := func() bool {
+		t.Helper()
+		if _, err := s.Task(id); errors.Is(err, store.ErrNotFound) {
+			return false
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		return true
+	}
+	// The handler's database starts with no floor: the problem waits, and the
+	// review page shows it.
+	if !queued() {
+		t.Fatal("the problem isn't in the queue to begin with")
+	}
+	var due []store.DueItem
+	call(t, h, "GET", "/api/review", "", &due)
+	if len(due) != 1 {
+		t.Fatalf("%d problems to review, want 1", len(due))
+	}
+	// A floor of 1 leaves 普及− alone; a floor of 2 takes it out at once.
+	save(1)
+	if !queued() {
+		t.Error("a floor of 1 dropped a 普及− problem")
+	}
+	save(2)
+	if queued() {
+		t.Error("a floor of 2 kept a 普及− problem in the queue")
+	}
+	// Turning the floor off brings it back.
+	save(0)
+	if !queued() {
+		t.Error("the problem did not come back with the floor off")
 	}
 }

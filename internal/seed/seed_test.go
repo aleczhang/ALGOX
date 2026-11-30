@@ -25,7 +25,7 @@ func TestSeedFillsClearEmpties(t *testing.T) {
 	}
 	im, _ := s.Imports()
 	s.Close()
-	if o.Total != 16 || len(o.Accounts) != 2 || len(o.ByPlatform) != 4 || o.PendingCount == 0 || len(im) != 8 {
+	if o.Total != 18 || len(o.Accounts) != 2 || len(o.ByPlatform) != 4 || o.PendingCount == 0 || len(im) != 9 {
 		t.Errorf("overview %d problems, %d accounts, %d platforms, %d pending; %d imports",
 			o.Total, len(o.Accounts), len(o.ByPlatform), o.PendingCount, len(im))
 	}

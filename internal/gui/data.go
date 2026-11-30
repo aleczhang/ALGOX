@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"algox/internal/appdir"
+	"algox/internal/settings"
 	"algox/internal/source/atcoder"
 	"algox/internal/source/codeforces"
 	"algox/internal/source/luogu"
@@ -35,6 +36,11 @@ func OpenData() Data {
 	s, err := store.Open(path)
 	if err != nil {
 		return Data{Problem: err.Error()}
+	}
+	// The queue the database just seeded was the one a floor of 0 gives; apply
+	// the saved floor so the first look at 复习 is already the user's choice.
+	if st, err := settings.Load(); err == nil {
+		_ = s.SetReviewFloor(st.ReviewFloor)
 	}
 	return Data{Store: s, Sync: NewSyncer(codeforces.New(), atcoder.New(), luogu.New())}
 }

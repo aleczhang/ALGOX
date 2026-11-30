@@ -276,6 +276,17 @@ func fill(s *store.Store, now int64) error {
 		return err
 	}
 
+	// Two 入门 problems: the review floor keeps the kind out of the queue. One
+	// was failed and forgotten (out at the default floor), one has a cause
+	// written down (in at every floor).
+	if err := run("manual", "luogu", nil, at(6, 0), "manual", []problem{
+		{lg("P1001", "A+B Problem", "入门", 1, "模拟"), []sub{{days: 9, v: "WA", raw: "Unaccepted", score: score(0), ms: 8}}, nil},
+		{lg("P1046", "陶陶摘苹果", "入门", 1, "模拟", "枚举"), []sub{{days: 8, v: "WA", raw: "Unaccepted", score: score(0), ms: 6}},
+			&review{causes: []string{"edge_case"}, minutes: 12, notes: "等于树高时摘不到，边界没算。"}},
+	}); err != nil {
+		return err
+	}
+
 	// Two problems planned and not attempted: the plan is a state of the
 	// problem, so it is set here rather than through an import.
 	if _, err := s.SetPlan("atcoder", []store.PlanIn{
