@@ -10,6 +10,18 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-11-30: the window could be dragged smaller than any page was laid out for
+It opened at 1100×720 and stopped at 720×480, but nothing was ever looked at
+below about 1200: the problem list's seven-column table gave its prose column
+the same share as a date and a count, so titles wrapped to five lines, and the
+filters wrapped wherever they ran out of room — at the default size one chip
+sat alone on a line. The window is 1360×860 and stops at 1120×700 now, the
+table is `table-layout: fixed` with the title column taking the remainder, and
+the filters are three rows that are meant to be three rows (`app.go`,
+`app.css`, `pages/problems.js` in the same change).
+Rule: every size the window can be dragged to is a size the page is looked at;
+choose the minimum from a page that has to fit in it, not from what feels small.
+
 ## 2026-11-26: the CF and AtCoder bands were a guess, and 38% of AtCoder was "NOI+"
 The eight levels are Luogu's own, but the other two scales were banded by
 hand: AtCoder's cut was "Codeforces rating minus 600" (400, 600, … 1800), and

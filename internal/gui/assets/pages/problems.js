@@ -27,14 +27,17 @@
     let wait;
     search.addEventListener("input", () => { filter.q = search.value; clearTimeout(wait); wait = setTimeout(draw, 150); });
 
-    // bar is the search and the filters: one line of switches, and the
-    // difficulty below it, where eight names fit on their own row.
+    // bar is three lines of filters rather than one long row that wraps where
+    // it likes: the text search with the review chip, then the two switches
+    // that carry a word each, then the eight levels, which need a line of their
+    // own to keep their names and numbers readable at the window's narrowest.
     const bar = () => [
       h("div", { class: "toolbar" },
         search,
-        App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); }),
-        App.seg([["", "All"], ...Store.STATUSES], filter.status, v => { filter.status = v; redraw(); }),
         h("button", { type: "button", class: "chip" + (filter.pending ? " on" : ""), "aria-pressed": String(filter.pending), onclick: () => { filter.pending = !filter.pending; redraw(); } }, t("To review only"))),
+      h("div", { class: "toolbar" },
+        App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); }),
+        App.seg([["", "All"], ...Store.STATUSES], filter.status, v => { filter.status = v; redraw(); })),
       h("div", { class: "toolbar" },
         h("div", { class: "muted" }, t("Difficulty")),
         ui.chips(Store.LEVELS.map((name, n) => [n, name, n ? String(n) : ""]), filter.levels, draw)),
@@ -48,7 +51,10 @@
       const rows = await Store.problems(filter);
       if (mine !== seq) return;
       if (!rows.length) { body.replaceChildren(h("div", { class: "card" }, h("div", { class: "note" }, t("No problem matches.")))); return; }
-      body.replaceChildren(h("div", { class: "card" }, h("table", { class: "tbl" },
+      // The title column has no width: it takes what the others leave.
+      const widths = [104, 0, 128, 148, 92, 132, 96];
+      body.replaceChildren(h("div", { class: "card" }, h("table", { class: "tbl wide" },
+        h("colgroup", null, widths.map(w => h("col", w ? { style: "width:" + w + "px" } : null))),
         h("thead", null, h("tr", null, ["Platform", "Problem", "Difficulty", "Status", "Submissions", "Last submitted", "Reviewed"].map(c => h("th", null, t(c))))),
         h("tbody", null, rows.map(r => h("tr", { class: "click", tabindex: "0", onclick: () => App.ui.openProblem(r.id), onkeydown: e => e.key === "Enter" && App.ui.openProblem(r.id) },
           h("td", { class: "muted" }, r.platform.name),

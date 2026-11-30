@@ -39,12 +39,16 @@ func Run(version string) error {
 	window.OpenURL = app.Browser.OpenURL
 	page.Start()
 
+	// The page is laid out for a desktop window and nothing narrower: every
+	// page is checked at MinWidth, and the default opens at a size that shows
+	// the problem list without a line of it wrapping. Below MinWidth the
+	// window can't be dragged, so a layout that breaks there can't be reached.
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "ALGOX",
-		Width:            1100,
-		Height:           720,
-		MinWidth:         720,
-		MinHeight:        480,
+		Width:            1360,
+		Height:           860,
+		MinWidth:         1120,
+		MinHeight:        700,
 		Mac:              macWindow(),
 		BackgroundColour: application.NewRGB(244, 244, 246),
 		URL:              "/",

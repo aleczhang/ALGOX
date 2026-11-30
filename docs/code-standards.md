@@ -41,8 +41,11 @@
   Don't use colored left-border stripes; mark state with a dot.
 - A route that only the desktop window may use (`/api/web-page`) is
   registered only on the window's `Handler` (`Web` false).
-- A layout is looked at at 480px and at the widest window (1920px): a
-  narrow check misses what only growing breaks, and the other way round.
+- A layout is looked at at the window's smallest size (1120×700, `MinWidth` and
+  `MinHeight` in `internal/gui/app.go`), at the 1360×860 it opens with, and at the
+  widest window (1920px): a narrow check misses what only growing breaks, and the
+  other way round. The browser build (`algox web`) still folds its sidebar at
+  640px, so a change to that fold is looked at on a phone-sized window too.
 
 ## Docs
 

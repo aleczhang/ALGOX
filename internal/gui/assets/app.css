@@ -196,6 +196,14 @@ body.mac.window .top { height: 50px; padding-top: 2px; }
 .tbl tr.click:hover td { background: var(--pill); }
 .tbl .pt { font-weight: 500; }
 .tbl .tags { margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+/* The problem list's table: fixed columns, so the title column gets what the
+   short ones (a number, a date, a dot and its name) really need and nothing
+   more. At the window's narrowest it wraps to two lines, which is the point:
+   without this the browser hands the title an even share and it wraps to five. */
+.tbl.wide { table-layout: fixed; }
+.tbl.wide td { overflow-wrap: anywhere; }
+/* the only label that can outgrow its column is the status; wrap it there */
+.tbl.wide .st { white-space: normal; }
 .foot { padding: 8px 4px; font-size: 12px; color: var(--muted); }
 .head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
 .head .grow { flex: 1; }
