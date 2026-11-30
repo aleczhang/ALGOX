@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"algox/internal/catalog"
 	"algox/internal/source/atcoder"
 	"algox/internal/source/codeforces"
 	"algox/internal/source/luogu"
@@ -22,6 +23,10 @@ type Syncer struct {
 	CF *codeforces.Client
 	AC *atcoder.Client
 	LG *luogu.Client
+	// Catalog is the problem catalogue the plan also reads. A sync that names a
+	// problem nobody has stored asks it first, so a new problem costs a copy
+	// that is probably already on disk instead of AtCoder's four megabytes.
+	Catalog *catalog.Resolver
 
 	mu      sync.Mutex
 	running map[int64]bool
@@ -76,7 +81,11 @@ func (y *Syncer) Start(s *store.Store, accountID int64) (int64, error) {
 		var err error
 		switch a.Platform.ID {
 		case atcoder.PlatformID:
-			_, err = atcoder.Sync(ctx, y.AC, s, accountID, now, report)
+			var load atcoder.Loader
+			if y.Catalog != nil {
+				load = y.Catalog.AtcoderResources
+			}
+			_, err = atcoder.SyncWith(ctx, y.AC, s, accountID, now, report, load)
 		case luogu.PlatformID:
 			_, err = luogu.Sync(ctx, y.LG, s, accountID, now, report)
 		default:

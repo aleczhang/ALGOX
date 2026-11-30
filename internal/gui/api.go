@@ -51,6 +51,10 @@ type Handler struct {
 // NewHandler builds the routes.
 func NewHandler(version string, web bool, page *AppPage, data Data) *Handler {
 	h := &Handler{Version: version, Web: web, Page: page, Data: data, mux: http.NewServeMux()}
+	// The sync reads a catalogue the plan also reads: one copy, one pace.
+	if h.Data.Sync != nil {
+		h.Data.Sync.Catalog = h.resolver()
+	}
 	h.mux.HandleFunc("GET /api/state", h.state)
 	h.mux.HandleFunc("POST /api/settings", h.saveSettings)
 	h.dataRoutes()

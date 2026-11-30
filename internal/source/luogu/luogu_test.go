@@ -286,3 +286,23 @@ func TestCookieFile(t *testing.T) {
 }
 
 var _ = fmt.Sprint
+
+func TestRecordsFollowTheSitesPerPage(t *testing.T) {
+	f, c, s := setup(t, "")
+	// A page of 7 against the 20 the code used to assume: stopping at
+	// page*20 would have read three pages of 20 records as if it were done.
+	f.perPage = 7
+	score := int64(100)
+	for i := 0; i < 20; i++ {
+		f.records = append(f.records, rec(int64(1000-i), int64(5000-i*10), "P1001", 12, &score, nil))
+	}
+	f.problems["P1001"] = map[string]any{"pid": "P1001", "name": "A+B Problem", "difficulty": 1, "tags": []int{}}
+	acct, _ := s.SetAccount(PlatformID, "1382799")
+	res, err := Sync(context.Background(), c, s, acct, clock(6000), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Run.Fetched != 20 || len(f.pages) != 3 {
+		t.Errorf("fetched %d over %d pages, want 20 over 3", res.Run.Fetched, len(f.pages))
+	}
+}

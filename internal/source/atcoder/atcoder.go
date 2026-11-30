@@ -229,6 +229,21 @@ func (c *Client) Load(ctx context.Context) (*Resources, error) {
 	return r, nil
 }
 
+// NewResources is the three maps Load reads, for a caller whose catalogue came
+// from somewhere else (the app keeps a copy for the plan's refreshes).
+func NewResources(problems map[string]Problem, contests map[string]Contest, models map[string]Model) *Resources {
+	if problems == nil {
+		problems = map[string]Problem{}
+	}
+	if contests == nil {
+		contests = map[string]Contest{}
+	}
+	if models == nil {
+		models = map[string]Model{}
+	}
+	return &Resources{problems: problems, contests: contests, models: models}
+}
+
 // Problems, Contests and Models are what Load read: every problem's name and
 // contest, every contest, and the difficulty estimates.
 func (r *Resources) Problems() map[string]Problem { return r.problems }
@@ -294,6 +309,32 @@ func inContest(s Submission, contests map[string]Contest) *bool {
 	}
 	v := s.Epoch >= c.Start && s.Epoch < c.Start+c.Duration
 	return &v
+}
+
+// Loader reads the resources a batch needs: the problems and contests it names
+// that are not stored yet. It is how the app hands the sync the catalogue copy
+// the plan already keeps, instead of four megabytes every time a new problem
+// appears.
+type Loader func(ctx context.Context, problems, contests []string) (*Resources, error)
+
+// Missing is what a batch needs from the catalogue: the ids its submissions
+// name that are not stored yet, problems and contests apart.
+func Missing(subs []Submission, knownProblems, knownContests map[string]bool) (problems, contests []string) {
+	seenP, seenC := map[string]bool{}, map[string]bool{}
+	for _, s := range subs {
+		if unfinished(s.Result) {
+			continue
+		}
+		if !knownProblems[s.Problem] && !seenP[s.Problem] {
+			seenP[s.Problem] = true
+			problems = append(problems, s.Problem)
+		}
+		if s.Contest != "" && !knownContests[s.Contest] && !seenC[s.Contest] {
+			seenC[s.Contest] = true
+			contests = append(contests, s.Contest)
+		}
+	}
+	return problems, contests
 }
 
 // NeedResources says whether the submissions name a problem or contest not
@@ -378,6 +419,13 @@ func Batch(subs []Submission, res *Resources) store.Batch {
 // Sync reads the account's new submissions and writes them as one import,
 // reporting the run's id through started as soon as it is recorded.
 func Sync(ctx context.Context, c *Client, s *store.Store, accountID int64, now func() int64, started func(run int64)) (*store.ImportResult, error) {
+	return SyncWith(ctx, c, s, accountID, now, started, nil)
+}
+
+// SyncWith is Sync through a catalogue loader: with one, a batch that names a
+// problem nobody has stored yet is answered from the loader's copy, and only a
+// copy that lacks it costs AtCoder Problems' three files again.
+func SyncWith(ctx context.Context, c *Client, s *store.Store, accountID int64, now func() int64, started func(run int64), load Loader) (*store.ImportResult, error) {
 	a, err := s.AccountByID(accountID)
 	if err != nil {
 		return nil, err
@@ -392,7 +440,7 @@ func Sync(ctx context.Context, c *Client, s *store.Store, accountID int64, now f
 	if started != nil {
 		started(run)
 	}
-	b, err := fetch(ctx, c, s, a)
+	b, err := fetch(ctx, c, s, a, load)
 	if err != nil {
 		if ferr := s.FailImport(run, err.Error(), now()); ferr != nil {
 			return nil, errors.Join(err, ferr)
@@ -403,7 +451,7 @@ func Sync(ctx context.Context, c *Client, s *store.Store, accountID int64, now f
 }
 
 // fetch reads what a sync of account a brings.
-func fetch(ctx context.Context, c *Client, s *store.Store, a *store.Account) (store.Batch, error) {
+func fetch(ctx context.Context, c *Client, s *store.Store, a *store.Account, load Loader) (store.Batch, error) {
 	var from int64
 	if a.Cursor != "" {
 		last, err := s.LastSubmittedAt(a.ID)
@@ -429,9 +477,20 @@ func fetch(ctx context.Context, c *Client, s *store.Store, a *store.Account) (st
 	if !NeedResources(subs, knownProblems, knownContests) {
 		return Batch(subs, nil), nil
 	}
-	res, err := c.Load(ctx)
-	if err != nil {
-		return store.Batch{}, err
+	var res *Resources
+	switch {
+	case load != nil:
+		problems, contests := Missing(subs, knownProblems, knownContests)
+		if res, err = load(ctx, problems, contests); err != nil {
+			return store.Batch{}, err
+		}
+		if res == nil {
+			return store.Batch{}, errors.New("the catalogue answered nothing")
+		}
+	default:
+		if res, err = c.Load(ctx); err != nil {
+			return store.Batch{}, err
+		}
 	}
 	return Batch(subs, res), nil
 }

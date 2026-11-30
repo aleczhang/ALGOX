@@ -381,8 +381,16 @@ func (s *Store) write(r ImportRun, b Batch, now int64) (*ImportResult, error) {
 	}
 
 	if r.AccountID != nil {
+		// A cursor only ever moves forward: a batch whose newest item is older
+		// than what is stored (a narrow re-read, an account whose newest
+		// submission was removed) must not walk it back and re-read the lot
+		// next time.
+		cursor := b.Cursor
+		if cursor != nil && !advances(tx, *r.AccountID, *cursor) {
+			cursor = nil
+		}
 		if _, err := tx.Exec("UPDATE account SET cursor = COALESCE(?, cursor), synced_at = ? WHERE id = ?",
-			b.Cursor, now, *r.AccountID); err != nil {
+			cursor, now, *r.AccountID); err != nil {
 			return nil, err
 		}
 	}
@@ -420,4 +428,24 @@ func cmpOr(a, b string) string {
 		return b
 	}
 	return a
+}
+
+// advances says whether next is further along than the cursor already stored
+// for the account. The cursors are decimal numbers on every platform (a
+// submission id, a time, a record id); one that isn't is replaced rather than
+// compared, since there is nothing to compare it with.
+func advances(tx *sql.Tx, accountID int64, next string) bool {
+	var stored sql.NullString
+	if err := tx.QueryRow("SELECT cursor FROM account WHERE id = ?", accountID).Scan(&stored); err != nil {
+		return true
+	}
+	if !stored.Valid || stored.String == "" {
+		return true
+	}
+	old, errOld := strconv.ParseInt(stored.String, 10, 64)
+	n, errNew := strconv.ParseInt(next, 10, 64)
+	if errOld != nil || errNew != nil {
+		return true
+	}
+	return n > old
 }

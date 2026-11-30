@@ -318,7 +318,10 @@ func (c *Client) Records(ctx context.Context, uid string, since int64) ([]Record
 		}
 		r := d.Records
 		all = append(all, r.Result...)
-		if d.Records.PerPage == 0 || page*PageSize >= r.Count {
+		// The page's own perPage, not the constant: a site that packs more or
+		// fewer records a page must not make this stop early (a short page) or
+		// walk past the end.
+		if r.PerPage <= 0 || len(r.Result) < r.PerPage || len(all) >= r.Count {
 			return all, nil
 		}
 		// Later pages are older; once a whole page is old enough, stop.

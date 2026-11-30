@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"algox/internal/store"
 )
 
 func home(t *testing.T) string {
@@ -204,5 +206,22 @@ func TestAppPageUnreadFileServesNothing(t *testing.T) {
 	st := p.Status()
 	if st.Mode != ModeOff || st.Serving || st.Problem == "" {
 		t.Fatalf("status %+v", st)
+	}
+}
+
+func TestTheSyncReadsTheCatalogueThePlanKeeps(t *testing.T) {
+	dir := home(t)
+	s, err := store.Open(filepath.Join(dir, store.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	h := NewHandler("t", true, nil, Data{Store: s, Sync: NewSyncer(nil, nil, nil)})
+	if h.Data.Sync.Catalog == nil {
+		t.Fatal("the sync has no catalogue: a new AtCoder problem would download the whole problemset again")
+	}
+	// And the plan asks the same one, so both share its copy and its pace.
+	if h.resolver() != h.Data.Sync.Catalog {
+		t.Error("the plan and the sync read two catalogues")
 	}
 }

@@ -121,3 +121,60 @@ func TestURLFromTheId(t *testing.T) {
 		}
 	}
 }
+
+func TestAtcoderResourcesComeFromTheKeptCopyOrAFreshRead(t *testing.T) {
+	// A catalogue that knows two problems of one contest.
+	calls := 0
+	full := map[string]Entry{
+		"abc350_d": {Title: "New Friends", DiffRaw: "735", DiffLevel: 3,
+			Contest: &Contest{RemoteID: "abc350", Title: "ABC 350", Start: 1000, Duration: 6000}},
+	}
+	r := &Resolver{
+		Dir: t.TempDir(),
+		Now: func() time.Time { return time.Unix(1000000, 0) },
+		Atcoder: func(context.Context) (map[string]Entry, error) {
+			calls++
+			out := make(map[string]Entry, len(full)) // a fresh map, as the real reader answers
+			for id, e := range full {
+				out[id] = e
+			}
+			return out, nil
+		},
+	}
+	res, err := r.AtcoderResources(context.Background(), []string{"abc350_d"}, []string{"abc350"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, contests, models := res.Problems(), res.Contests(), res.Models()
+	if names["abc350_d"].Title != "New Friends" || names["abc350_d"].Contest != "abc350" {
+		t.Errorf("names: %+v", names["abc350_d"])
+	}
+	if contests["abc350"].Title != "ABC 350" || contests["abc350"].Start != 1000 {
+		t.Errorf("contests: %+v", contests["abc350"])
+	}
+	if models["abc350_d"].Difficulty == nil || *models["abc350_d"].Difficulty != 735 {
+		t.Errorf("models: %+v", models["abc350_d"])
+	}
+	if calls != 1 {
+		t.Fatalf("%d reads, want 1", calls)
+	}
+	// Asking for the same ids again reads nothing: the copy is in memory.
+	if _, err := r.AtcoderResources(context.Background(), []string{"abc350_d"}, []string{"abc350"}); err != nil || calls != 1 {
+		t.Errorf("second ask: %d reads, %v", calls, err)
+	}
+	// A problem the copy does not have costs one fresh read.
+	full["abc360_e"] = Entry{Title: "Random Swaps", DiffRaw: "1249", DiffLevel: 3,
+		Contest: &Contest{RemoteID: "abc360", Title: "ABC 360"}}
+	res, err = r.AtcoderResources(context.Background(), []string{"abc360_e"}, nil)
+	if err != nil || calls != 2 {
+		t.Fatalf("after a new problem: %d reads, %v", calls, err)
+	}
+	if res.Problems()["abc360_e"].Title != "Random Swaps" {
+		t.Errorf("the fresh read was not used: %+v", res.Problems()["abc360_e"])
+	}
+	// And an id it still lacks is not an error: atcoder.Batch falls back to the
+	// problem's own id, as it does when Load has nothing.
+	if _, err := r.AtcoderResources(context.Background(), []string{"nope_z"}, nil); err != nil {
+		t.Errorf("an unknown id: %v", err)
+	}
+}

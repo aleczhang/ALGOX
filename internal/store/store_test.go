@@ -225,3 +225,42 @@ func TestMigrationRemapsLevelsAndKeepsRows(t *testing.T) {
 		t.Error("level 9 was accepted")
 	}
 }
+
+func TestCursorOnlyMovesForward(t *testing.T) {
+	s, _ := open(t)
+	acct, err := s.SetAccount("codeforces", "Alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sync := func(cursor string) {
+		t.Helper()
+		run, err := s.BeginImport("sync", "codeforces", &acct, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.FinishImport(run, Batch{Cursor: &cursor}, 2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func() string {
+		t.Helper()
+		var c sql.NullString
+		if err := s.db.QueryRow("SELECT cursor FROM account WHERE id = ?", acct).Scan(&c); err != nil {
+			t.Fatal(err)
+		}
+		return c.String
+	}
+	sync("50")
+	if got := get(); got != "50" {
+		t.Fatalf("cursor %q, want 50", got)
+	}
+	// A narrower re-read than what is stored must not walk it back.
+	sync("40")
+	if got := get(); got != "50" {
+		t.Errorf("cursor went back to %q", got)
+	}
+	sync("60")
+	if got := get(); got != "60" {
+		t.Errorf("cursor %q, want 60", got)
+	}
+}

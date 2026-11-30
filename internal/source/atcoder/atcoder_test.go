@@ -3,6 +3,7 @@ package atcoder
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -206,5 +207,48 @@ func TestPacesCalls(t *testing.T) {
 	f.mu.Unlock()
 	if n != 3 {
 		t.Errorf("%d calls", n)
+	}
+}
+
+func TestSyncReadsThroughTheLoaderItIsGiven(t *testing.T) {
+	f, c, s, _ := setup(t)
+	now := int64(100 * 86400)
+	f.subs = []Submission{{ID: 1, Epoch: now - 10, Problem: "abc350_d", Contest: "abc350", User: "chokudai", Result: "AC"}}
+	acct, _ := s.SetAccount(PlatformID, "chokudai")
+
+	asked := [][2]int{} // problems, contests asked for
+	d := 735.0
+	load := func(_ context.Context, problems, contests []string) (*Resources, error) {
+		asked = append(asked, [2]int{len(problems), len(contests)})
+		return NewResources(
+			map[string]Problem{"abc350_d": {ID: "abc350_d", Contest: "abc350", Title: "From the loader"}},
+			map[string]Contest{"abc350": {ID: "abc350", Title: "ABC 350", Start: 1000, Duration: 6000}},
+			map[string]Model{"abc350_d": {Difficulty: &d}},
+		), nil
+	}
+	if _, err := SyncWith(context.Background(), c, s, acct, clock(now), nil, load); err != nil {
+		t.Fatal(err)
+	}
+	// The loader was asked for the one problem and the one contest, and the
+	// resources' three files were never fetched.
+	if len(asked) != 1 || asked[0] != [2]int{1, 1} {
+		t.Errorf("loader asked for %v", asked)
+	}
+	for _, call := range f.calls {
+		if strings.Contains(call, "resources/") {
+			t.Errorf("fetched %s though the loader had it", call)
+		}
+	}
+	p, _ := s.Problem(1)
+	if p.Title != "From the loader" || p.DiffLevel != 3 || p.Contest == nil || p.Contest.Title != "ABC 350" {
+		t.Errorf("problem %+v, contest %+v", p.Row, p.Contest)
+	}
+	// A loader that cannot read the catalogue fails the run rather than
+	// writing submissions with ids for titles.
+	f.subs = append(f.subs, Submission{ID: 2, Epoch: now, Problem: "abc350_e", Contest: "abc350", User: "chokudai", Result: "AC"})
+	bad := func(context.Context, []string, []string) (*Resources, error) { return nil, errors.New("offline") }
+	run, err := SyncWith(context.Background(), c, s, acct, clock(now+1), nil, bad)
+	if err == nil || run != nil {
+		t.Errorf("a failing loader: %v", err)
 	}
 }

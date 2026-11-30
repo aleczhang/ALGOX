@@ -10,6 +10,19 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-11-30: the Luogu paging stopped on a page size the site decides
+A sync stopped on `page*PageSize >= count` with `PageSize` the constant 20 the
+code asked for. The site answers with its own `perPage`; had it changed to 10,
+the stop would have fired halfway and records would have vanished from the sync
+silently. It reads the response's `perPage` and the collected length now. Found
+by re-reading the three syncs for what "incremental" means, together with two
+silent wastes: an AtCoder sync downloaded the whole problemset again whenever a
+new problem appeared, and a cursor could be overwritten with an older value
+(`catalog` reuse, `advances` in `write.go`).
+Rule: a loop that stops on a page size, a page number or a count uses the one
+the response carries — a constant says what the code assumes, not what the
+server sends.
+
 ## 2026-11-30: the window could be dragged smaller than any page was laid out for
 It opened at 1100×720 and stopped at 720×480, but nothing was ever looked at
 below about 1200: the problem list's seven-column table gave its prose column

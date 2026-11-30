@@ -43,8 +43,9 @@ how the package keeps them.
      A skipped `api` submission whose verdict, score, time or memory changed
      takes the new values (`updated_submissions`); pasted and manual ones never change.
    - A submission's platform and account come from the run, never the caller.
-   - With an account, its `cursor` (when the batch has one) and `synced_at`
-     are set.
+   - With an account, its `synced_at` and its `cursor` are set — the cursor
+     only when the batch's is further along than the stored one, so a narrow
+     re-read can't walk it back and make the next sync re-read the lot.
 3. **Review.** `SaveReview` checks the status, causes and minutes, upserts
    `review`, replaces its causes and answers the problem.
 

@@ -85,7 +85,7 @@ func New(luoguReader func(context.Context, string) (Entry, bool, error)) *Resolv
 func (r *Resolver) Lookup(ctx context.Context, platform, pid string) (Entry, bool, error) {
 	switch platform {
 	case "atcoder", "codeforces":
-		all, err := r.whole(ctx, platform)
+		all, err := r.whole(ctx, platform, false)
 		if err != nil {
 			return Entry{}, false, err
 		}
@@ -102,7 +102,7 @@ func (r *Resolver) Lookup(ctx context.Context, platform, pid string) (Entry, boo
 
 // whole is a platform's catalogue, from the kept copy when it is younger than
 // TTL, else fetched and kept.
-func (r *Resolver) whole(ctx context.Context, platform string) (map[string]Entry, error) {
+func (r *Resolver) whole(ctx context.Context, platform string, force bool) (map[string]Entry, error) {
 	fetch := r.Atcoder
 	if platform == "codeforces" {
 		fetch = r.Codeforces
@@ -111,7 +111,7 @@ func (r *Resolver) whole(ctx context.Context, platform string) (map[string]Entry
 		return nil, fmt.Errorf("no %s catalogue reader", platform)
 	}
 	r.mu.Lock()
-	if m := r.held[platform]; m != nil {
+	if m := r.held[platform]; m != nil && !force {
 		r.mu.Unlock()
 		return m, nil
 	}
@@ -119,7 +119,7 @@ func (r *Resolver) whole(ctx context.Context, platform string) (map[string]Entry
 	path := filepath.Join(r.Dir, "catalog-"+platform+".json")
 	kept, age, err := read(path)
 	now := r.now()
-	if err == nil && now.Sub(age) < TTL {
+	if err == nil && now.Sub(age) < TTL && !force {
 		r.hold(platform, kept)
 		return kept, nil
 	}
@@ -284,4 +284,60 @@ func URL(platform, pid string) string {
 		return "https://www.luogu.com.cn/problem/" + pid
 	}
 	return ""
+}
+
+// AtcoderResources is an atcoder.Loader: the catalogue copy this resolver keeps,
+// as AtCoder's own resources, for a sync that has a new problem or contest to
+// name. A copy that lacks what the sync needs is replaced by a fresh read —
+// which is the point of asking for the ids — and so is a copy older than TTL.
+func (r *Resolver) AtcoderResources(ctx context.Context, problems, contests []string) (*atcoder.Resources, error) {
+	entries, err := r.whole(ctx, "atcoder", false)
+	if err == nil && !covers(entries, problems, contests) {
+		entries, err = r.whole(ctx, "atcoder", true)
+	}
+	if err != nil {
+		return nil, err
+	}
+	// A fresh read can still be missing an id (a contest AtCoder Problems has
+	// not caught up with). That is not a reason to fail the sync: atcoder.Batch
+	// falls back to the problem's id, exactly as it does when Load has nothing.
+	names := make(map[string]atcoder.Problem, len(entries))
+	cs := make(map[string]atcoder.Contest)
+	models := make(map[string]atcoder.Model)
+	for id, e := range entries {
+		contest := ""
+		if e.Contest != nil {
+			contest = e.Contest.RemoteID
+			cs[contest] = atcoder.Contest{ID: contest, Title: e.Contest.Title, Start: e.Contest.Start, Duration: e.Contest.Duration}
+		}
+		names[id] = atcoder.Problem{ID: id, Contest: contest, Title: e.Title}
+		if e.DiffRaw != "" {
+			if d, err := strconv.ParseFloat(e.DiffRaw, 64); err == nil {
+				models[id] = atcoder.Model{Difficulty: &d}
+			}
+		}
+	}
+	return atcoder.NewResources(names, cs, models), nil
+}
+
+// covers says whether the catalogue knows every id a sync asked for: the
+// problems as keys, the contests as the contests those entries name.
+func covers(entries map[string]Entry, problems, contests []string) bool {
+	have := map[string]bool{}
+	for _, e := range entries {
+		if e.Contest != nil {
+			have[e.Contest.RemoteID] = true
+		}
+	}
+	for _, id := range problems {
+		if _, ok := entries[id]; !ok {
+			return false
+		}
+	}
+	for _, id := range contests {
+		if id != "" && !have[id] {
+			return false
+		}
+	}
+	return true
 }

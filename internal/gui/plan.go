@@ -109,6 +109,8 @@ func (h *Handler) readPlan(r *http.Request) (*planResult, error) {
 		r := h.resolver()
 		e, found, err := r.Lookup(ctx, platform, pid)
 		switch {
+		case errors.Is(err, luogu.ErrNoCookie):
+			item.Note = "a Luogu cookie is needed to read a problem's title and difficulty"
 		case err != nil:
 			item.Note = "the catalogue could not be read: " + err.Error()
 		case !found && platform == "luogu" && r.Luogu == nil:
@@ -209,14 +211,11 @@ func (h *Handler) resolver() *catalog.Resolver {
 	return h.cat
 }
 
-// luoguReader reads one Luogu problem page, or nil when no cookie is saved:
-// the site's client needs one to answer at all.
+// luoguReader reads one Luogu problem page. luogu.New() reads the saved cookie
+// on every call, so a cookie pasted after a first lookup takes effect at once,
+// and one client keeps the site's one-second pace across a whole refresh.
 func (h *Handler) luoguReader() func(context.Context, string) (catalog.Entry, bool, error) {
-	ck, err := luogu.LoadCookie()
-	if err != nil {
-		return nil
-	}
-	return catalog.LuoguReader(luogu.New().WithCookie(ck))
+	return catalog.LuoguReader(luogu.New())
 }
 
 // refreshAnswer is a refresh's answer: the problem as it now is, and what the
@@ -241,6 +240,10 @@ func (h *Handler) refreshProblem(s *store.Store, r *http.Request) (any, error) {
 	e, found, err := res.Lookup(ctx, d.Platform.ID, d.PID)
 	note := ""
 	switch {
+	case errors.Is(err, luogu.ErrNoCookie):
+		note = "a Luogu cookie is needed to read a problem's title and difficulty"
+		found = false
+		err = nil
 	case err != nil:
 		note = "the catalogue could not be read: " + err.Error()
 	case !found && d.Platform.ID == "luogu" && res.Luogu == nil:
