@@ -205,7 +205,7 @@ func fill(s *store.Store, now int64) error {
 		return err
 	}
 
-	round := cf("1907D", "Jumping Through Segments", "1400", 4, "binary search", "constructive algorithms")
+	round := cf("1907D", "Jumping Through Segments", "1400", 3, "binary search", "constructive algorithms")
 	round.Contest = &store.ContestIn{RemoteID: "1907", Title: "Codeforces Round 913 (Div. 3)", StartAt: ptr(at(40, 0)), DurationS: ptr(int64(8100))}
 	if err := run("sync", "codeforces", &cfAcct, at(30, 0), "api", []problem{
 		{cf("4A", "Watermelon", "800", 1, "brute force", "math"),
@@ -233,7 +233,7 @@ func fill(s *store.Store, now int64) error {
 	}
 
 	if err := run("sync", "codeforces", &cfAcct, at(0, -2), "api", []problem{
-		{cf("1843E", "Tracking Segments", "1600", 5, "binary search", "brute force", "data structures"),
+		{cf("1843E", "Tracking Segments", "1600", 3, "binary search", "brute force", "data structures"),
 			[]sub{{days: 9, v: "WA", raw: "WRONG_ANSWER", ms: 140}, {days: 9, hours: 1, v: "WA", raw: "WRONG_ANSWER", ms: 156}, {days: 8, v: "AC", raw: "OK", ms: 187}},
 			&review{editorial: true, causes: []string{"wrong_idea"}, minutes: 90, notes: "答案对“第几次修改”单调，二分修改次数，再用前缀和检查每个区间。没想到二分答案。"}},
 	}); err != nil {
@@ -248,7 +248,7 @@ func fill(s *store.Store, now int64) error {
 			[]sub{{days: 30, v: "TLE", raw: "TLE", ms: 2205}, {days: 30, hours: 1, v: "AC", raw: "AC", ms: 6}},
 			&review{causes: []string{"complexity"}, minutes: 25, notes: "三重循环 2000³ 超时；枚举两种钞票，第三种直接算出来。"}},
 		{ac("dp_a", "Frog 1", "485", 2, "dp"), []sub{{days: 14, v: "AC", raw: "AC", ms: 12}}, nil},
-		{ac("dp_d", "Knapsack 1", "1074", 5, "dp"),
+		{ac("dp_d", "Knapsack 1", "1074", 3, "dp"),
 			[]sub{{days: 13, v: "WA", raw: "WA", ms: 25}, {days: 13, hours: 1, v: "AC", raw: "AC", ms: 28}},
 			&review{causes: []string{"overflow"}, minutes: 20, notes: "价值和到 1e11，dp 数组要用 long long。"}},
 		{abc350, []sub{{days: 12, hours: 1, v: "WA", raw: "WA", score: score(0), ms: 80, inContest: yes()}}, nil},

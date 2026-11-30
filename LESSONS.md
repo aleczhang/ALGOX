@@ -10,6 +10,19 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-11-26: the CF and AtCoder bands were a guess, and 38% of AtCoder was "NOI+"
+The eight levels are Luogu's own, but the other two scales were banded by
+hand: AtCoder's cut was "Codeforces rating minus 600" (400, 600, … 1800), and
+CF's was hardcoded to round numbers. Nothing checked either against Luogu,
+which already labels the 8304 AtCoder and 11139 Codeforces problems it
+mirrors. Joined by problem id, the old bands agreed with Luogu's own label
+37% (AtCoder) and 29% (CF) of the time, and put 37.7% / 23.1% of each
+platform's problems in the top level, with ABC E and F and every ARC problem
+at 8; the fitted bands agree 75% and 65% (`004_atcoder_levels.sql`,
+`005_codeforces_levels.sql`, docs/product/p0.md).
+Rule: a conversion between two scales is a claim about data — fit it against
+the target scale's own labels, and write the disagreement rate next to it.
+
 ## 2026-11-26: the Mac app's top bars dragged nothing and a double-click did not zoom
 The bars carried `--wails-draggable: drag`, but the page never loaded
 `/wails/runtime.js`, and that script is the only thing that reads the

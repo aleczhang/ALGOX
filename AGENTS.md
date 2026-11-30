@@ -34,6 +34,7 @@ a bug finds such a mistake.
 | `internal/appdir` | algox's data folder and atomic file writes. |
 | `build/` | Wails packaging per platform (icons, manifests, installers). |
 | `docs/` | Code standards, subsystem references, and product designs (`docs/product/`). |
+| `tools/levelcal/` | The eight difficulty levels' CF and AtCoder bands, fitted against Luogu's own labels: `crawl.py` fetches, `fit.py` prints the bands and their agreement rate. See its README before touching a `Level()`. |
 
 ## Commands
 
@@ -44,6 +45,7 @@ go build -tags nogui -o bin/algox .   # no desktop: `algox web` only
 ./bin/algox web --port 18420     # the page in a browser
 ./bin/algox seed                 # demo data in <temp>/algox-demo; prints how to open it
 ./bin/algox seed --clear         # remove that demo algox.db
+python3 tools/levelcal/fit.py    # refit the CF/AtCoder difficulty bands (slow; see its README)
 wails3 dev                       # desktop app, rebuilt on change
 wails3 package                   # installer for this OS
 ```

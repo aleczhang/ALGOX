@@ -260,11 +260,18 @@ func Verdict(v string) string {
 
 // Level is the unified level 1–8 of a rating, 0 for an unrated problem
 // (docs/product/p0.md, 统一难度档位).
+//
+// The bands are fitted, not guessed: they are where Luogu's own label for
+// the 10701 problems it mirrors from Codeforces changes, as migration 005
+// applies to the rows already stored. Ratings come in steps of 100, so each
+// band edge sits between two of them. Read the table in p0.md before moving
+// a number here — it is the same one. tools/levelcal/ is the script that
+// produced them; run it rather than editing a bound by hand.
 func Level(rating int) int {
 	if rating <= 0 {
 		return 0
 	}
-	for i, top := range []int{1000, 1200, 1400, 1600, 1800, 2100, 2500} {
+	for i, top := range []int{900, 1200, 1700, 2100, 2400, 2600, 3100} {
 		if rating < top {
 			return i + 1
 		}

@@ -252,21 +252,27 @@ func Verdict(result string) string {
 
 // Level is the unified level 1–8 of an estimated difficulty, 0 when there
 // is none (docs/product/p0.md, 统一难度档位: AtCoder's own estimates).
+//
+// The bands are fitted, not guessed: they are where Luogu's own label for
+// the 4813 problems it mirrors from AtCoder changes, as migration 004
+// applies to the rows already stored. Read the table in p0.md before
+// moving a number here — it is the same one. tools/levelcal/ is the script
+// that produced them; run it rather than editing a bound by hand.
 func Level(d float64) int {
 	switch {
-	case d < 400:
+	case d < 250:
 		return 1
-	case d < 600:
+	case d < 700:
 		return 2
-	case d < 800:
+	case d < 1300:
 		return 3
-	case d < 1000:
+	case d < 1900:
 		return 4
-	case d < 1200:
+	case d < 2400:
 		return 5
-	case d < 1400:
+	case d < 2500:
 		return 6
-	case d < 1800:
+	case d < 3100:
 		return 7
 	default:
 		return 8

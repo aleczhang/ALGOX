@@ -84,8 +84,8 @@ func clock(at int64) func() int64 { return func() int64 { return at } }
 func diff(d float64) *float64 { return &d }
 
 func TestLevelAndVerdict(t *testing.T) {
-	for d, want := range map[float64]int{-848: 1, 0: 1, 399: 1, 400: 2, 599: 2, 600: 3, 799: 3, 800: 4, 999: 4,
-		1000: 5, 1199: 5, 1200: 6, 1399: 6, 1400: 7, 1799: 7, 1800: 8, 3200: 8} {
+	for d, want := range map[float64]int{-848: 1, 0: 1, 249: 1, 250: 2, 699: 2, 700: 3, 1299: 3,
+		1300: 4, 1899: 4, 1900: 5, 2399: 5, 2400: 6, 2499: 6, 2500: 7, 3099: 7, 3100: 8, 4383: 8} {
 		if got := Level(d); got != want {
 			t.Errorf("Level(%v) = %d, want %d", d, got, want)
 		}

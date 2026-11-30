@@ -170,7 +170,8 @@ func v1(t *testing.T) string {
 			(2, 'atcoder', 'abc350_d', 'New Friends', '735', 2),
 			(3, 'luogu', 'P3372', '线段树 1', '普及+/提高', 4),
 			(4, 'codeforces', '1A', 'Theatre Square', NULL, 5),
-			(5, 'luogu', 'P1048', '采药', '普及−', 2)`,
+			(5, 'luogu', 'P1048', '采药', '普及−', 2),
+			(6, 'atcoder', 'abc350_f', 'Nothing Else', '2600', 7)`,
 		`INSERT INTO tag (id, name) VALUES (1, 'math')`,
 		`INSERT INTO problem_tag VALUES (1, 1)`,
 		`INSERT INTO submission (platform_id, remote_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', '7', 1, 100, 'AC', 'api')`,
@@ -196,7 +197,9 @@ func TestMigrationRemapsLevelsAndKeepsRows(t *testing.T) {
 	if v, _ := s.Version(); v != len(ms) {
 		t.Fatalf("version %d, want %d", v, len(ms))
 	}
-	want := map[int64]int{1: 5, 2: 3, 3: 5, 4: 6, 5: 2}
+	// 002 moved the levels to eight; 004 and 005 refitted AtCoder's and
+	// Codeforces' bands, so their own number alone decides the level.
+	want := map[int64]int{1: 3, 2: 3, 3: 5, 4: 6, 5: 2, 6: 7}
 	for id, level := range want {
 		var got int
 		if err := s.db.QueryRow("SELECT diff_level FROM problem WHERE id = ?", id).Scan(&got); err != nil {
