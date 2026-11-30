@@ -60,6 +60,14 @@
     // was already planned is counted, not moved.
     async planAdd(links) { return api("/api/plan/add", { links }); },
 
+    // planGaps answers the planned problems whose own catalogue has not been
+    // read yet: they have no title, or their id standing in for one.
+    async planGaps() { return api("/api/plan/gaps"); },
+
+    // refreshProblem reads one problem's catalogue entry again and answers
+    // {problem, note}. Nothing is written when the catalogue has nothing.
+    async refreshProblem(id) { return api("/api/problems/" + id + "/refresh", {}); },
+
     // planRemove takes a problem out of the plan. One that was only planned is
     // deleted rather than left behind.
     async planRemove(id) { return api("/api/plan/" + id + "/remove", {}); },

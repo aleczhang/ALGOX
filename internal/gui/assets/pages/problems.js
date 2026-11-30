@@ -96,6 +96,7 @@
           h("button", { type: "button", class: "btn", onclick: back }, "‹ ", t("Back")),
           h("div", { class: "grow" }),
           p.url ? App.link(p.url, t("Open on {p}").replace("{p}", p.platform.name), "btn") : "",
+          ui.gap(p) ? refreshButton() : "",
           h("button", { type: "button", class: "btn", onclick: async () => {
             try {
               await Store.planRemove(id);
@@ -110,7 +111,10 @@
           kv("Difficulty", ui.diff(p)),
           p.contest ? kv("Contest", p.contest.title) : "",
           p.tags.length ? kv("Tags", p.tags.join(" · ")) : ""),
-        h("div", { class: "card" }, h("div", { class: "note" }, t("Planned, and not attempted yet: it becomes a problem to review the moment a submission arrives."))));
+        h("div", { class: "card" }, h("div", { class: "note" },
+          ui.gap(p) ? t("Its title and difficulty were never read: the platform's catalogue has them.") : "",
+          " ",
+          t("Planned, and not attempted yet: it becomes a problem to review the moment a submission arrives."))));
       return;
     }
 
@@ -139,6 +143,7 @@
       h("div", { class: "head" },
         h("button", { type: "button", class: "btn", onclick: back }, "‹ ", t("Back")),
         h("div", { class: "grow" }),
+        ui.gap(p) ? refreshButton() : "",
         p.url ? App.link(p.url, t("Open on {p}").replace("{p}", p.platform.name), "btn") : ""),
       h("h1", null, h("span", { class: "pid" }, p.pid), " ", p.title),
       h("div", { class: "meta" },
@@ -168,6 +173,18 @@
         h("div", { class: "row col" }, h("div", { class: "n" }, t("Notes")), notes),
         h("div", { class: "row col" }, h("div", { class: "n" }, t("Code")), code),
         h("div", { class: "row end" }, h("button", { type: "button", class: "btn primary", onclick: save }, t("Save review")))));
+
+    // refreshButton reads this problem's catalogue entry again, in place.
+    function refreshButton() {
+      return h("button", { type: "button", class: "btn", onclick: async () => {
+        try {
+          const r = await Store.refreshProblem(id);
+          if (r.note) App.toast(r.note);
+          else App.toast(t("Read again"));
+          App.render();
+        } catch (e) { App.toast(e.message); }
+      } }, t("Refresh the problem's details"));
+    }
 
     function kv(k, v) { return h("div", { class: "kv" }, h("div", { class: "k" }, t(k)), h("div", { class: "v" }, v)); }
   }

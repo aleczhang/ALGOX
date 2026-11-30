@@ -443,3 +443,90 @@ func TestPlanRoutes(t *testing.T) {
 		t.Errorf("an empty list: %d, want 400", c)
 	}
 }
+
+func TestRefreshAndGapsRoutes(t *testing.T) {
+	h := dataHandler(t)
+	// A catalogue of two problems; everything else it does not know.
+	h.Catalog = &catalog.Resolver{
+		Dir: t.TempDir(),
+		Now: func() time.Time { return time.Unix(1000, 0) },
+		Atcoder: func(context.Context) (map[string]catalog.Entry, error) {
+			return map[string]catalog.Entry{
+				"abc350_d": {Title: "New Friends", DiffRaw: "735", DiffLevel: 3,
+					Contest: &catalog.Contest{RemoteID: "abc350", Title: "ABC 350"}},
+				"abc350_b": {Title: "B. Vertical Reading", DiffRaw: "300", DiffLevel: 1},
+			}, nil
+		},
+	}
+	planAdd := func(link string) int64 {
+		var added struct {
+			Items []struct {
+				ID int64 `json:"id"`
+			} `json:"items"`
+		}
+		if c := call(t, h, "POST", "/api/plan/add", `{"links":["`+link+`"]}`, &added); c != 200 || len(added.Items) != 1 {
+			t.Fatalf("plan add %s: %d %+v", link, c, added)
+		}
+		return added.Items[0].ID
+	}
+	var gaps struct {
+		Items []store.Gap `json:"items"`
+	}
+	gapsNow := func() []store.Gap {
+		if c := call(t, h, "GET", "/api/plan/gaps", "", &gaps); c != 200 {
+			t.Fatalf("gaps: %d", c)
+		}
+		return gaps.Items
+	}
+
+	// Planned with its catalogue read: not a gap.
+	known := planAdd("atcoder abc350_d")
+	if g := gapsNow(); len(g) != 0 {
+		t.Fatalf("gaps after a read catalogue: %+v", g)
+	}
+
+	// Planned under its id, because the catalogue does not know it: a gap, and
+	// a refresh says why and writes nothing.
+	unknown := planAdd("atcoder abc350_z")
+	if g := gapsNow(); len(g) != 1 || g[0].ID != unknown || g[0].PID != "abc350_z" {
+		t.Fatalf("gaps: %+v", g)
+	}
+	var silent struct {
+		Problem store.Detail `json:"problem"`
+		Note    string       `json:"note"`
+	}
+	if c := call(t, h, "POST", "/api/problems/"+strconv.FormatInt(unknown, 10)+"/refresh", "{}", &silent); c != 200 || silent.Note == "" {
+		t.Fatalf("refresh of an unknown problem: %d %+v", c, silent)
+	}
+	if silent.Problem.Title != "abc350_z" || len(gapsNow()) != 1 {
+		t.Errorf("a refresh that learned nothing changed something: %q, %d gaps", silent.Problem.Title, len(gapsNow()))
+	}
+
+	// A problem written by hand with no title is no gap of the plan's (it isn't
+	// planned), but a refresh still fills it in place.
+	var manual struct{ ID int64 }
+	if c := call(t, h, "POST", "/api/import/manual", `{"platform":"atcoder","pid":"abc350_b","verdict":"AC"}`, &manual); c != 200 {
+		t.Fatalf("manual: %d", c)
+	}
+	if len(gapsNow()) != 1 {
+		t.Errorf("a hand-added problem joined the plan's gaps")
+	}
+	var refreshed struct {
+		Problem store.Detail `json:"problem"`
+		Note    string       `json:"note"`
+	}
+	if c := call(t, h, "POST", "/api/problems/"+strconv.FormatInt(manual.ID, 10)+"/refresh", "{}", &refreshed); c != 200 || refreshed.Note != "" {
+		t.Fatalf("refresh: %d %+v", c, refreshed)
+	}
+	if refreshed.Problem.Title != "B. Vertical Reading" || refreshed.Problem.DiffLevel != 1 || refreshed.Problem.Status != "ac" {
+		t.Errorf("refreshed: %+v", refreshed.Problem.Row)
+	}
+	// The problem it was planned under is untouched by all this.
+	var d store.Detail
+	if c := call(t, h, "GET", "/api/problems/"+strconv.FormatInt(known, 10), "", &d); c != 200 || d.Title != "New Friends" || d.DiffLevel != 3 || d.Contest == nil {
+		t.Errorf("the planned problem: %d %+v", c, d.Row)
+	}
+	if c := call(t, h, "POST", "/api/problems/999/refresh", "{}", nil); c != 404 {
+		t.Errorf("refreshing a problem that isn't there: %d, want 404", c)
+	}
+}

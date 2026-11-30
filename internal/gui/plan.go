@@ -32,6 +32,9 @@ type planLine struct {
 	Why  string `json:"why,omitempty"`
 	Note string `json:"note,omitempty"`
 	ID   int64  `json:"id,omitempty"` // once added
+
+	contest *catalog.Contest // the catalogue's contest, for the write, not the page
+	tags    []string
 }
 
 // planResult is a preview's or an add's answer.
@@ -48,6 +51,9 @@ type planResult struct {
 func (h *Handler) planRoutes(post func(string, func(*store.Store, *http.Request) (any, error))) {
 	post("/api/plan/preview", h.planPreview)
 	post("/api/plan/add", h.planAdd)
+	// A problem whose catalogue was never read — planned without a title, or
+	// synced under its id — is read again on an explicit refresh.
+	post("/api/problems/{id}/refresh", h.refreshProblem)
 	post("/api/plan/{id}/remove", func(s *store.Store, r *http.Request) (any, error) {
 		id, err := pathID(r)
 		if err != nil {
@@ -111,6 +117,7 @@ func (h *Handler) readPlan(r *http.Request) (*planResult, error) {
 			item.Note = "the catalogue does not know this problem"
 		default:
 			item.Title, item.URL, item.DiffRaw, item.DiffLevel = e.Title, e.URL, e.DiffRaw, e.DiffLevel
+			item.contest, item.tags = e.Contest, e.Tags
 		}
 		if item.Title == "" || item.Title == pid {
 			item.Title = ""
@@ -147,6 +154,7 @@ func (h *Handler) planAdd(s *store.Store, r *http.Request) (any, error) {
 		}
 		byPlatform[it.Platform] = append(byPlatform[it.Platform], store.PlanIn{
 			PID: it.PID, Title: it.Title, URL: it.URL, DiffRaw: it.DiffRaw, DiffLevel: it.DiffLevel,
+			Contest: contestIn(it.contest), Tags: it.tags,
 		})
 	}
 	for _, platform := range order {
@@ -209,4 +217,70 @@ func (h *Handler) luoguReader() func(context.Context, string) (catalog.Entry, bo
 		return nil
 	}
 	return catalog.LuoguReader(luogu.New().WithCookie(ck))
+}
+
+// refreshAnswer is a refresh's answer: the problem as it now is, and what the
+// catalogue had to say about it.
+type refreshAnswer struct {
+	Problem *store.Detail `json:"problem"`
+	Note    string        `json:"note"`
+}
+
+// refreshProblem reads one problem's catalogue entry again and writes it.
+func (h *Handler) refreshProblem(s *store.Store, r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.Problem(id)
+	if err != nil {
+		return nil, err
+	}
+	ctx := r.Context()
+	res := h.resolver()
+	e, found, err := res.Lookup(ctx, d.Platform.ID, d.PID)
+	note := ""
+	switch {
+	case err != nil:
+		note = "the catalogue could not be read: " + err.Error()
+	case !found && d.Platform.ID == "luogu" && res.Luogu == nil:
+		note = "a Luogu cookie is needed to read a problem's title and difficulty"
+	case !found:
+		note = "the catalogue does not know this problem"
+	}
+	if err != nil || !found {
+		// Nothing is written: a refresh that learned nothing leaves the row be.
+		return refreshAnswer{Problem: d, Note: note}, nil
+	}
+	fresh, err := s.RefreshProblem(id, store.PlanIn{
+		PID: d.PID, Title: e.Title, URL: e.URL, DiffRaw: e.DiffRaw, DiffLevel: e.DiffLevel,
+		Contest: contestIn(e.Contest), Tags: e.Tags,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return refreshAnswer{Problem: fresh, Note: note}, nil
+}
+
+// gaps answers the planned problems whose catalogue has not been read yet, for
+// the page to refresh one at a time.
+func (h *Handler) gaps(s *store.Store, _ *http.Request) (any, error) {
+	items, err := s.PlanGaps()
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"items": items}, nil
+}
+
+// contestIn is the catalogue's contest as a plan and a refresh both want it.
+func contestIn(e *catalog.Contest) *store.ContestIn {
+	if e == nil {
+		return nil
+	}
+	c := &store.ContestIn{RemoteID: e.RemoteID, Title: e.Title, StartAt: &e.Start}
+	if e.Duration > 0 {
+		d := e.Duration
+		c.DurationS = &d
+	}
+	return c
 }

@@ -48,6 +48,10 @@
       return h("span", null, ui.level(r.diff_level), r.diff_raw && r.platform.id !== "luogu" && Number(r.diff_raw) >= 0 ? h("span", { class: "muted" }, " " + r.diff_raw) : "");
     },
 
+    // gap says whether a problem's own catalogue was never read: it has no
+    // title, or its id standing in for one. A refresh is what fills it in.
+    gap(r) { return !r.title || r.title === r.pid; },
+
     // chips is a row of toggles; picked is an array changed in place. An
     // option is [value, label], or [value, label, num] to show a number first
     // (a level's 1-8), because the names alone are long and easy to confuse.

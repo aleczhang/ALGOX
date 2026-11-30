@@ -182,3 +182,82 @@ func TestPlanRefusesWhatItCannotDo(t *testing.T) {
 		t.Errorf("removing a problem that isn't there: %v, want ErrNotFound", err)
 	}
 }
+
+func TestPlanGapsAreTheProblemsWithoutATitle(t *testing.T) {
+	s, _, _ := planFixture(t)                                                     // its planned problem has a title, so it is no gap
+	planned, err := s.SetPlan("luogu", []PlanIn{{PID: "P4568", DiffLevel: 6}}, 1) // the catalogue was never read
+	if err != nil {
+		t.Fatal(err)
+	}
+	gaps, err := s.PlanGaps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gaps) != 1 || gaps[0].ID != planned[0].ID || gaps[0].Platform != "luogu" || gaps[0].PID != "P4568" {
+		t.Fatalf("gaps: %+v", gaps)
+	}
+	// Reading the catalogue closes the gap.
+	if _, err := s.RefreshProblem(planned[0].ID, PlanIn{PID: "P4568", Title: "飞行路线", DiffLevel: 6}); err != nil {
+		t.Fatal(err)
+	}
+	if gaps, err = s.PlanGaps(); err != nil || len(gaps) != 0 {
+		t.Errorf("after a refresh: %+v %v", gaps, err)
+	}
+	// A planned problem with an unknown difficulty is not a gap: that is a fact
+	// about the problem, not an unread catalogue.
+	if _, err := s.SetPlan("atcoder", []PlanIn{{PID: "dp_z", Title: "TDPC Z"}}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if gaps, err = s.PlanGaps(); err != nil || len(gaps) != 0 {
+		t.Errorf("after an unrated plan problem: %+v %v", gaps, err)
+	}
+}
+
+func TestRefreshProblemWritesWhatTheCatalogueSays(t *testing.T) {
+	s, id, _ := planFixture(t)
+	d, err := s.RefreshProblem(id, PlanIn{
+		PID: "abc350_d", Title: "New Friends (re-read)", URL: "https://atcoder.jp/contests/abc350/tasks/abc350_d",
+		DiffRaw: "780", DiffLevel: 3, Tags: []string{"dsu"},
+		Contest: &ContestIn{RemoteID: "abc350", Title: "AtCoder Beginner Contest 350 (re-read)"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The catalogue wins, even over a value that was already there.
+	if d.Title != "New Friends (re-read)" || d.DiffRaw != "780" || d.DiffLevel != 3 {
+		t.Errorf("refreshed: %q %q %d", d.Title, d.DiffRaw, d.DiffLevel)
+	}
+	if d.Contest == nil || d.Contest.Title != "AtCoder Beginner Contest 350 (re-read)" {
+		t.Errorf("contest: %+v", d.Contest)
+	}
+	tags := map[string]bool{}
+	for _, name := range d.Tags {
+		tags[name] = true
+	}
+	if !tags["union find"] || !tags["dsu"] {
+		t.Errorf("tags: %v, want the old one kept and the new one added", d.Tags)
+	}
+	// Nothing else about the problem moved: it is still planned, and unread
+	// fields stayed as they were.
+	if d.Status != Planned || d.Pending {
+		t.Errorf("status %q pending %v", d.Status, d.Pending)
+	}
+	if d.Title == "" || d.URL == "" {
+		t.Errorf("a refresh erased a field the catalogue did not mention: %+v", d.Row)
+	}
+	// A catalogue that knows nothing writes nothing.
+	before, _ := s.Problem(id)
+	again, err := s.RefreshProblem(id, PlanIn{PID: "abc350_d"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Title != before.Title || again.DiffRaw != before.DiffRaw || again.DiffLevel != before.DiffLevel {
+		t.Errorf("an empty refresh changed the problem: %+v", again.Row)
+	}
+	if err := s.RemovePlan(999); err != ErrNotFound {
+		t.Errorf("removing a missing problem: %v", err)
+	}
+	if _, err := s.RefreshProblem(999, PlanIn{PID: "x"}); err != ErrNotFound {
+		t.Errorf("refreshing a missing problem: %v, want ErrNotFound", err)
+	}
+}

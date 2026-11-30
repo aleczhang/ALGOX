@@ -292,6 +292,12 @@ func fill(s *store.Store, now int64) error {
 	}, at(1, 0)); err != nil {
 		return err
 	}
+	// One planned under its id: Luogu's page is the only place its title lives,
+	// and that needs a cookie. The demo has none, so this is what a gap looks
+	// like — and what the refresh button has to say about.
+	if _, err := s.SetPlan("luogu", []store.PlanIn{{PID: "P4568", DiffLevel: 6}}, at(3, 0)); err != nil {
+		return err
+	}
 
 	// The reviews, by the ids the imports gave the problems.
 	ids := map[string]int64{}

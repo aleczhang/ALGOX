@@ -6,6 +6,9 @@
   const paste = { platform: "", newName: "", text: "", cols: ["pid", "title", "verdict", "time"] };
   // The plan box keeps its text and the last check while the page redraws.
   const plan = { text: "", checked: null, done: null };
+  // A bulk refresh runs one problem at a time (a Luogu page is a second each),
+  // so it reports where it is and keeps going while the page redraws.
+  const gaps = { total: 0, done: 0, failed: 0, running: false, note: "" };
   const FIELDS = [["", "Skip"], ["pid", "Problem id"], ["title", "Title"], ["verdict", "Verdict"], ["time", "Time"]];
 
   // Luogu needs a session cookie to read records, so one is pasted here;
@@ -154,6 +157,39 @@
         plan.done = null;
         drawPlan();
       }) }, t("Check the links"));
+      // the plan's gaps: problems added under their id, whose own catalogue was
+      // never read — the usual reason is a Luogu cookie saved after the fact
+      const gapBox = h("div", { class: "row end" });
+      const drawGaps = async () => {
+        let n = gaps.total;
+        if (!gaps.running && !gaps.done) {
+          try { n = gaps.total = (await Store.planGaps()).items.length; } catch (e) { n = 0; }
+        }
+        if (!n && !gaps.done) { gapBox.replaceChildren(); return; }
+        gapBox.replaceChildren(h("div", { class: "muted" },
+          gaps.running ? t("Reading {done} of {total}…").replace("{done}", gaps.done).replace("{total}", gaps.total)
+            : gaps.done ? t("{n} refreshed").replace("{n}", gaps.done) + (gaps.failed ? " · " + t("{n} failed").replace("{n}", gaps.failed) : "")
+              : t("{n} problems have no title yet").replace("{n}", n)),
+        gaps.note ? h("span", { class: "muted" }, " · " + gaps.note) : "",
+        h("button", { type: "button", class: "btn", disabled: gaps.running || !n, onclick: run(async () => {
+          // one request a problem, in order: the page is the progress bar
+          const items = (await Store.planGaps()).items;
+          gaps.total = items.length; gaps.done = 0; gaps.failed = 0; gaps.running = true; gaps.note = "";
+          drawGaps();
+          for (const g of items) {
+            try {
+              const r = await Store.refreshProblem(g.id);
+              if (r.note) { gaps.failed++; gaps.note = r.note; } else { gaps.done++; }
+            } catch (e) { gaps.failed++; gaps.note = e.message; }
+            gaps.total = items.length;
+            drawGaps();
+            await new Promise(r => setTimeout(r, 0));
+          }
+          gaps.running = false;
+          drawGaps();
+        }) }, t("Fill them in")));
+      };
+
       el.append(h("div", { class: "card rows" },
         h("div", { class: "row col" }, h("div", { class: "n" }, t("Problems to do")),
           h("div", { class: "d" }, t("They are listed as planned until a submission arrives, then they are whatever it says.")),
@@ -164,9 +200,14 @@
             plan.checked = res;
             plan.done = res;
             drawPlan();
+            gaps.total = 0; gaps.done = 0; gaps.failed = 0; gaps.note = "";
+            drawGaps();
             App.toast(t("{n} added to the plan").replace("{n}", res.added) + (res.already ? " · " + t("{n} already planned").replace("{n}", res.already) : ""));
-          }) }, t("Add to the plan")))));
+          }) }, t("Add to the plan"))),
+        gapBox));
+      drawGaps();
       if (plan.checked) drawPlan();
+
 
       // manual: one problem from its link
       el.append(h("div", { class: "sec" }, t("Add by hand")));
