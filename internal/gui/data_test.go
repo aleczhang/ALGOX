@@ -74,6 +74,24 @@ func TestDataRoutes(t *testing.T) {
 	if c := call(t, h, "GET", "/api/problems?platform=custom-1&status=ac", "", &rows); c != 200 || len(rows) != 1 || rows[0].Title != "最短路计数" {
 		t.Fatalf("problems: %d %+v", c, rows)
 	}
+	// The difficulty filter is a set: one level= per level switched on. Both
+	// problems here have no difficulty, so level 0 is both of them, level 3 is
+	// neither, and anything outside 0-8 is refused.
+	if c := call(t, h, "GET", "/api/problems?level=0", "", &rows); c != 200 || len(rows) != 2 {
+		t.Errorf("level 0: %d %d rows", c, len(rows))
+	}
+	if c := call(t, h, "GET", "/api/problems?level=0&level=0&level=3", "", &rows); c != 200 || len(rows) != 2 {
+		t.Errorf("levels 0 and 3: %d %d rows", c, len(rows))
+	}
+	if c := call(t, h, "GET", "/api/problems?level=3", "", &rows); c != 200 || len(rows) != 0 {
+		t.Errorf("level 3: %d %d rows", c, len(rows))
+	}
+	for _, q := range []string{"level=9", "level=-1", "level=x", "level="} {
+		if c := call(t, h, "GET", "/api/problems?"+q, "", nil); c != 400 {
+			t.Errorf("%s: %d, want 400", q, c)
+		}
+	}
+
 	var d store.Detail
 	review := `{"status":null,"used_editorial":true,"minutes":30,"notes":"n","code":"","causes":["edge_case"]}`
 	if c := call(t, h, "POST", "/api/problems/1/review", review, &d); c != 200 || d.Status != "ac_editorial" || d.Review.Notes != "n" {

@@ -86,6 +86,13 @@ func TestProblemsFilterAndOrder(t *testing.T) {
 		{Filter{Status: "ac"}, []int64{1}},
 		{Filter{Status: "failed"}, []int64{2, 3}},
 		{Filter{Pending: true}, []int64{3}}, // 2 has a cause
+		// The level filter is a set: any of these levels, and level 0 is the
+		// problems no platform rated, which is what 2 and 3 are.
+		{Filter{Levels: []int{1}}, []int64{1}},
+		{Filter{Levels: []int{0}}, []int64{2, 3}},
+		{Filter{Levels: []int{0, 1}}, []int64{2, 1, 3}},
+		{Filter{Levels: []int{2, 3}}, []int64{}},
+		{Filter{Levels: []int{1}, Platform: "atcoder"}, []int64{}}, // with the other filters
 	}
 	for _, c := range cases {
 		rs, err := s.Problems(c.f)

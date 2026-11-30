@@ -36,7 +36,8 @@
     async addPlatform(name) { return api("/api/platforms", { name, engine: "", base_url: "" }); },
 
     // problems answers the list, newest submission first. f: q (text in the
-    // pid, title or a tag), platform, status, pending (true: only those).
+    // pid, title or a tag), platform, status, pending (true: only those),
+    // levels (any of these diff_levels; none is every level).
     async problems(f) {
       f = f || {};
       const q = new URLSearchParams();
@@ -44,6 +45,7 @@
       if (f.platform) q.set("platform", f.platform);
       if (f.status) q.set("status", f.status);
       if (f.pending) q.set("pending", "1");
+      for (const l of f.levels || []) q.append("level", l);
       return api("/api/problems?" + q);
     },
 

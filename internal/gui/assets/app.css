@@ -188,6 +188,7 @@ body.mac.window .top { height: 50px; padding-top: 2px; }
 .chip { height: 26px; padding: 0 10px; border-radius: 13px; background: var(--pill); font-size: 12.5px; color: var(--ctl-fg); }
 .chip:hover { background: var(--pill-hover); }
 .chip.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.chip .num { margin-right: 4px; opacity: .55; font-variant-numeric: tabular-nums; }
 .tbl { width: 100%; border-collapse: collapse; }
 .tbl th { padding: 9px 12px; font-size: 11.5px; font-weight: 500; color: var(--muted); text-align: left; white-space: nowrap; border-bottom: .5px solid var(--line); }
 .tbl td { padding: 9px 12px; vertical-align: top; border-top: .5px solid var(--line-2); }

@@ -48,13 +48,15 @@
       return h("span", null, ui.level(r.diff_level), r.diff_raw && r.platform.id !== "luogu" && Number(r.diff_raw) >= 0 ? h("span", { class: "muted" }, " " + r.diff_raw) : "");
     },
 
-    // chips is a row of toggles; picked is an array changed in place.
+    // chips is a row of toggles; picked is an array changed in place. An
+    // option is [value, label], or [value, label, num] to show a number first
+    // (a level's 1-8), because the names alone are long and easy to confuse.
     chips(options, picked, onchange) {
       const box = h("div", { class: "chips" });
-      const draw = () => box.replaceChildren(...options.map(([v, label]) => h("button", {
+      const draw = () => box.replaceChildren(...options.map(([v, label, num]) => h("button", {
         type: "button", class: "chip" + (picked.includes(v) ? " on" : ""), "aria-pressed": String(picked.includes(v)),
         onclick: () => { const i = picked.indexOf(v); if (i >= 0) picked.splice(i, 1); else picked.push(v); draw(); onchange && onchange(); },
-      }, t(label))));
+      }, num ? h("span", { class: "num" }, num) : "", t(label))));
       draw();
       return box;
     },

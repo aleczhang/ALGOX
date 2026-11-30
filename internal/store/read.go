@@ -89,6 +89,7 @@ type Filter struct {
 	Platform string `json:"platform"` // platform id
 	Status   string `json:"status"`
 	Pending  bool   `json:"pending"` // only problems waiting for a review
+	Levels   []int  `json:"levels"`  // any of these diff_levels (0 is unknown)
 }
 
 // ErrNotFound is returned for an id that isn't there.
@@ -208,6 +209,16 @@ func (s *Store) Problems(f Filter) ([]Row, error) {
 	if f.Platform != "" {
 		conds = append(conds, "p.platform_id = ?")
 		args = append(args, f.Platform)
+	}
+	// The level is a column, so its filter runs with the query. A set of them
+	// is what the page's difficulty chips send, and an empty set is every level.
+	if len(f.Levels) > 0 {
+		ph := make([]string, len(f.Levels))
+		for i, l := range f.Levels {
+			ph[i] = "?"
+			args = append(args, l)
+		}
+		conds = append(conds, "p.diff_level IN ("+strings.Join(ph, ", ")+")")
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		// SQLite's lower() and LIKE fold ASCII only; Chinese has no case.

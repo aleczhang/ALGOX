@@ -3,6 +3,7 @@ package gui
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -149,7 +150,30 @@ func pathID(r *http.Request) (int64, error) {
 
 func problems(s *store.Store, r *http.Request) (any, error) {
 	q := r.URL.Query()
-	return s.Problems(store.Filter{Q: q.Get("q"), Platform: q.Get("platform"), Status: q.Get("status"), Pending: q.Get("pending") == "1"})
+	levels, err := levels(q["level"])
+	if err != nil {
+		return nil, err
+	}
+	return s.Problems(store.Filter{Q: q.Get("q"), Platform: q.Get("platform"), Status: q.Get("status"),
+		Pending: q.Get("pending") == "1", Levels: levels})
+}
+
+// levels reads the repeated level= parameter into the levels to keep: the
+// difficulty chips send one per level they have on, and none is every level.
+func levels(vs []string) ([]int, error) {
+	var out []int
+	seen := map[int]bool{}
+	for _, v := range vs {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 8 {
+			return nil, badRequest{fmt.Errorf("bad level %q: 0 to 8", v)}
+		}
+		if !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	return out, nil
 }
 
 func saveReview(s *store.Store, r *http.Request) (any, error) {

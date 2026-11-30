@@ -2,7 +2,7 @@
 // submissions and the student's review. The detail opens in place of the
 // list (App.ui.openProblem) and goes back to it with the filters kept.
 (function () {
-  const filter = { q: "", platform: "", status: "", pending: false };
+  const filter = { q: "", platform: "", status: "", pending: false, levels: [] };
   let open = null;
 
   App.page({
@@ -12,7 +12,7 @@
     icon: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5 6h6M5 8.5h6M5 11h3.5"/>',
     render(el) {
       if (App.ui.opening != null) { open = App.ui.opening; App.ui.opening = null; }
-      if (App.ui.pendingOnly) { Object.assign(filter, { q: "", platform: "", status: "", pending: true }); App.ui.pendingOnly = false; open = null; }
+      if (App.ui.pendingOnly) { Object.assign(filter, { q: "", platform: "", status: "", pending: true, levels: [] }); App.ui.pendingOnly = false; open = null; }
       if (open != null) detail(el, open); else list(el);
     },
   });
@@ -27,13 +27,20 @@
     let wait;
     search.addEventListener("input", () => { filter.q = search.value; clearTimeout(wait); wait = setTimeout(draw, 150); });
 
-    const bar = () => h("div", { class: "toolbar" },
-      search,
-      App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); }),
-      App.seg([["", "All"], ...Store.STATUSES], filter.status, v => { filter.status = v; redraw(); }),
-      h("button", { type: "button", class: "chip" + (filter.pending ? " on" : ""), "aria-pressed": String(filter.pending), onclick: () => { filter.pending = !filter.pending; redraw(); } }, t("To review only")));
+    // bar is the search and the filters: one line of switches, and the
+    // difficulty below it, where eight names fit on their own row.
+    const bar = () => [
+      h("div", { class: "toolbar" },
+        search,
+        App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); }),
+        App.seg([["", "All"], ...Store.STATUSES], filter.status, v => { filter.status = v; redraw(); }),
+        h("button", { type: "button", class: "chip" + (filter.pending ? " on" : ""), "aria-pressed": String(filter.pending), onclick: () => { filter.pending = !filter.pending; redraw(); } }, t("To review only"))),
+      h("div", { class: "toolbar" },
+        h("div", { class: "muted" }, t("Difficulty")),
+        ui.chips(Store.LEVELS.map((name, n) => [n, name, n ? String(n) : ""]), filter.levels, draw)),
+    ];
     const top = h("div");
-    const redraw = () => { top.replaceChildren(bar()); draw(); };
+    const redraw = () => { top.replaceChildren(...bar()); draw(); };
 
     let seq = 0;
     async function draw() {
