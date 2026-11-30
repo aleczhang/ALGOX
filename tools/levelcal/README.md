@@ -1,6 +1,6 @@
 # levelcal — where the eight difficulty levels come from
 
-`docs/product/p0.md`（统一难度档位）把三家平台的难度放在同一张八档表里。洛谷的
+`docs/product/model.md`（统一难度档位）把三家平台的难度放在同一张八档表里。洛谷的
 `difficulty` 本身就是这八档，不用换算；CF 的 `rating` 和 AtCoder Problems 的
 `difficulty` 是另外两把尺子，必须换算，而这套换算是**拟合出来的**，不是想出来的。
 
@@ -11,7 +11,7 @@
 
 | 东西 | 位置 |
 | --- | --- |
-| 八档换算表（唯一的表） | `docs/product/p0.md`，统一难度档位 |
+| 八档换算表（唯一的表） | `docs/product/model.md`，统一难度档位 |
 | AtCoder 的边界 | `internal/source/atcoder/atcoder.go` 的 `Level`，迁移 `004_atcoder_levels.sql` |
 | CF 的边界 | `internal/source/codeforces/codeforces.go` 的 `Level`，迁移 `005_codeforces_levels.sql` |
 

@@ -3,14 +3,14 @@
 `internal/store` owns `algox.db`, the SQLite database of platforms,
 accounts, problems, submissions, reviews and imports. Nothing else opens the
 file. The product rules it follows (what each table means, how a status is
-worked out) are in [P0 设计](../product/p0.md#数据结构sqlite); this page covers
+worked out) are in [模型](../product/model.md#数据结构sqlite); this page covers
 how the package keeps them.
 
 ## Responsibilities and sources of truth
 
 | Part | Responsibility | Source |
 | --- | --- | --- |
-| Schema | The tables, indexes and `CHECK`s. The SQL file is the source of truth; p0.md only sketches it. | [`migrations/001_init.sql`](../../internal/store/migrations/001_init.sql) |
+| Schema | The tables, indexes and `CHECK`s. The SQL file is the source of truth; model.md only sketches it. | [`migrations/001_init.sql`](../../internal/store/migrations/001_init.sql) |
 | Opening | `Open(path)` uses `modernc.org/sqlite` (pure Go, no CGO). Every pooled connection sets `foreign_keys=ON`, `journal_mode=WAL` and `busy_timeout=5000`, so cascades work and the window and a browser can write at once. | [`store.go`](../../internal/store/store.go) `Open` |
 | Migrations | `migrations/NNN_*.sql`, run in order up to `PRAGMA user_version`; each runs with its version bump in one transaction. The run holds one `*sql.Conn` with `foreign_keys=OFF`, because a migration that rebuilds a table drops it and the children would cascade away (`PRAGMA foreign_keys` is a no-op inside a transaction, and the pool hands out other connections); each migration runs `PRAGMA foreign_key_check` and refuses to commit a dangling row. Before changing an existing database it is copied to `algox.db.bak-<old version>` (0600) after a WAL checkpoint. A database newer than the binary is refused. | `migrate`, `apply`, `backup` |
 | Start-up | Each open adds the built-in platforms (`INSERT OR IGNORE`) and marks imports left `running` as `failed`. | `start` |

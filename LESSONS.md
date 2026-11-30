@@ -96,7 +96,7 @@ mirrors. Joined by problem id, the old bands agreed with Luogu's own label
 37% (AtCoder) and 29% (CF) of the time, and put 37.7% / 23.1% of each
 platform's problems in the top level, with ABC E and F and every ARC problem
 at 8; the fitted bands agree 75% and 65% (`004_atcoder_levels.sql`,
-`005_codeforces_levels.sql`, docs/product/p0.md).
+`005_codeforces_levels.sql`, docs/product/model.md).
 Rule: a conversion between two scales is a claim about data — fit it against
 the target scale's own labels, and write the disagreement rate next to it.
 
@@ -129,7 +129,7 @@ Rule: check a layout at the widest window (1920px) as well as the narrow
 ones; a `1fr` track is `minmax(auto, 1fr)` until you say otherwise.
 
 ## 2026-11-26: the design page still said the review queue has two answers
-p1.md's "已定" list was written before `schedule.go` and kept "答对间隔 ×2，答错
+the phase document's "已定" list was written before `schedule.go` and kept "答对间隔 ×2，答错
 回 1 天" after the code had settled on three grades (忘了 / 勉强 / 记得) with a
 1.5× step for 勉强 (15e62ee).
 Rule: once the code exists, a decision list is re-read against its tests; an

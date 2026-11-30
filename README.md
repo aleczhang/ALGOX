@@ -65,7 +65,7 @@ cached catalogue per platform.
 | Where | What |
 | --- | --- |
 | [docs/README.md](docs/README.md) | How the documentation is organised, and where each behaviour is described |
-| [docs/product/](docs/product/) | The product designs: P0 (history and notes), P1 (the review queue and stats) |
+| [docs/product/](docs/product/) | The product designs, by subject: the model (tables, states, levels), the pages, where the data comes from, what to practise next |
 | [docs/subsystems/](docs/subsystems/) | How the code keeps those designs: the window and its API, the database |
 | [docs/code-standards.md](docs/code-standards.md) | How code is written here |
 | [LESSONS.md](LESSONS.md) | What earlier work got wrong, and the rule that would have caught it |
