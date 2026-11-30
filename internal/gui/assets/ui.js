@@ -32,8 +32,10 @@
 
     // lv is a level's class for its colour: the eight levels are Luogu's own,
     // so they are painted Luogu's colours (app.css, --lv0 to --lv8), and the
-    // same level is the same colour whatever platform it came from.
+    // same level is the same colour whatever platform it came from. The name
+    // is printed as a solid pill of that colour, the way Luogu prints it.
     lv(n) { return "lv" + (n >= 0 && n <= 8 ? n : 0); },
+    pill(n) { return h("span", { class: "diff lvbg" + (n >= 0 && n <= 8 ? n : 0) }, ui.level(n)); },
 
     // status is a problem's status: a dot of its color and its name.
     status(v) {
@@ -47,13 +49,13 @@
       return h("span", { class: "st" }, h("span", { class: "dot " + tone }), s.verdict, s.score != null && s.verdict !== "AC" ? " · " + s.score : "");
     },
 
-    // diff is a problem's level in its own colour, and the platform's own
+    // diff is a problem's level as a pill of its colour, and the platform's own
     // difficulty beside it in the quiet grey.
     diff(r) {
       if (!r.diff_level && !r.diff_raw) return h("span", { class: "muted" }, "—");
-      return h("span", null,
-        h("span", { class: ui.lv(r.diff_level) }, ui.level(r.diff_level)),
-        r.diff_raw && r.platform.id !== "luogu" && Number(r.diff_raw) >= 0 ? h("span", { class: "muted" }, " " + r.diff_raw) : "");
+      return h("span", { class: "diff-row" },
+        ui.pill(r.diff_level),
+        r.diff_raw && r.platform.id !== "luogu" && Number(r.diff_raw) >= 0 ? h("span", { class: "muted" }, r.diff_raw) : "");
     },
 
     // gap says whether a problem's own catalogue was never read: it has no

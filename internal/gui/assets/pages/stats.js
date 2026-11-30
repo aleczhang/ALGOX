@@ -82,7 +82,7 @@ App.page({
 
     el.append(h("div", { class: "sec" }, t("Pass rate by difficulty")),
       rows(h, st.byLevel.map(x => ({
-        name: h("span", { class: ui.lv(x.level) }, ui.level(x.level)),
+        name: ui.pill(x.level),
         lv: x.level,
         part: x.accepted,
         whole: x.total,

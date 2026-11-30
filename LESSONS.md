@@ -16,8 +16,11 @@ Difficulty levels took Luogu's colours, and Luogu's own values are what
 Painted as 12.5px text on white, five of the eight are under 3:1 (gold is
 1.63:1, green 2.27:1): Luogu uses them on tinted labels, at its own sizes.
 The five are the same hue at the first lightness that reaches 3:1; the rest are
-Luogu's exact values, which already pass; the dark theme gets a lifted set of
-its own (the hardest level's indigo is 1.1:1 on the dark ground).
+Luogu's exact values, which already pass. They are printed the way Luogu prints
+them — solid fill, white text — which is the same measurement from the other
+side (white on a 3:1 fill is 3:1), and the dark theme gets a lifted set of its
+own with dark text on it (the hardest level's indigo is 1.1:1 on the dark
+ground, so white would be unreadable either way).
 Rule: borrowing a colour from another product means measuring it in the place
 we put it — contrast against *our* background at *our* text size — not copying
 the hex and assuming it carries.

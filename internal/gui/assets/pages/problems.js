@@ -48,7 +48,7 @@
           onclick: () => { filter.skipped = !filter.skipped; if (filter.skipped) filter.pending = false; redraw(); } }, t("Skipped"))),
       h("div", { class: "toolbar" },
         h("div", { class: "muted" }, t("Difficulty")),
-        ui.chips(Store.LEVELS.map((name, n) => [n, name, n ? String(n) : "", n]), filter.levels, draw)),
+        ui.chips(Store.LEVELS.map((name, n) => [n, name, "", n]), filter.levels, draw)),
     ];
     const top = h("div");
     const redraw = () => { top.replaceChildren(...bar()); draw(); };
