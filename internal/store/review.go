@@ -39,7 +39,7 @@ type DueItem struct {
 // not easy, so it is never skipped.
 func inQueue(f facts, floor int) bool {
 	status, _ := statusOf(f)
-	if !((status != "ac" && status != Planned) || f.causes > 0) {
+	if f.skip || !((status != "ac" && status != Planned) || f.causes > 0) {
 		return false
 	}
 	return !(floor > 0 && f.diffLevel >= 1 && f.diffLevel <= floor && f.causes == 0 && !f.usedEditorial)
@@ -52,7 +52,7 @@ SELECT p.id, p.diff_level,
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.score > 0),
        r.status, COALESCE(r.used_editorial, 0),
        (SELECT count(*) FROM review_cause c WHERE c.problem_id = p.id),
-       p.planned_at,
+       p.planned_at, COALESCE(p.skip_review, 0),
        t.problem_id IS NOT NULL, COALESCE(t.due_at, 0)
 FROM problem p
 LEFT JOIN review r ON r.problem_id = p.id
@@ -80,7 +80,7 @@ func (s *Store) SyncTasks(now time.Time) (added, removed int, err error) {
 	var entries []entry
 	for rows.Next() {
 		var e entry
-		if err := rows.Scan(&e.id, &e.f.diffLevel, &e.f.hasAC, &e.f.hasScore, &e.f.stored, &e.f.usedEditorial, &e.f.causes, &e.f.plannedAt, &e.hasTask, &e.dueAt); err != nil {
+		if err := rows.Scan(&e.id, &e.f.diffLevel, &e.f.hasAC, &e.f.hasScore, &e.f.stored, &e.f.usedEditorial, &e.f.causes, &e.f.plannedAt, &e.f.skip, &e.hasTask, &e.dueAt); err != nil {
 			rows.Close()
 			return 0, 0, err
 		}

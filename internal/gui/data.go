@@ -72,6 +72,7 @@ func (h *Handler) dataRoutes() {
 		return s.Problem(id)
 	})
 	post("/api/problems/{id}/review", saveReview)
+	post("/api/problems/{id}/skip", setSkip)
 	h.planRoutes(post)
 	get("/api/plan/gaps", h.gaps)
 	get("/api/overview", overview)
@@ -163,7 +164,7 @@ func problems(s *store.Store, r *http.Request) (any, error) {
 		return nil, err
 	}
 	return s.Problems(store.Filter{Q: q.Get("q"), Platform: q.Get("platform"), Status: q.Get("status"),
-		Pending: q.Get("pending") == "1", Levels: levels})
+		Pending: q.Get("pending") == "1", Skipped: q.Get("skipped") == "1", Levels: levels})
 }
 
 // levels reads the repeated level= parameter into the levels to keep: the
@@ -182,6 +183,25 @@ func levels(vs []string) ([]int, error) {
 		}
 	}
 	return out, nil
+}
+
+// setSkip takes a problem out of the review work, or puts it back: the body is
+// {"skip": true|false} and the answer is the problem as the list now shows it.
+func setSkip(s *store.Store, r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var in struct {
+		Skip *bool `json:"skip"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if in.Skip == nil {
+		return nil, badRequest{errors.New("skip must be true or false")}
+	}
+	return s.SetSkip(id, *in.Skip, time.Now())
 }
 
 func saveReview(s *store.Store, r *http.Request) (any, error) {

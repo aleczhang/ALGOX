@@ -41,6 +41,7 @@ type Row struct {
 	Status    string   `json:"status"`
 	Causes    []string `json:"causes"`
 	Pending   bool     `json:"pending"`
+	Skip      bool     `json:"skip"` // taken out of the review work by hand
 	Reviewed  bool     `json:"reviewed"`
 	Attempts  int      `json:"attempts"`
 	// LastAt is nil for a problem with no submission yet.
@@ -89,6 +90,7 @@ type Filter struct {
 	Platform string `json:"platform"` // platform id
 	Status   string `json:"status"`
 	Pending  bool   `json:"pending"` // only problems waiting for a review
+	Skipped  bool   `json:"skipped"` // only problems taken out of it by hand
 	Levels   []int  `json:"levels"`  // any of these diff_levels (0 is unknown)
 }
 
@@ -122,6 +124,7 @@ type facts struct {
 	usedEditorial   bool
 	causes          int
 	plannedAt       *int64 // set while the problem is planned and unattempted
+	skip            bool   // taken out of the review work by hand
 }
 
 // statusOf is a problem's review status and whether it waits for a review
@@ -133,6 +136,17 @@ type facts struct {
 const Planned = "planned"
 
 func statusOf(f facts) (status string, pending bool) {
+	status, pending = statusOfLevels(f)
+	// A problem the student took out of the review work by hand waits for
+	// nothing: it keeps its status, and the list, the Overview's count and the
+	// queue all read this.
+	if f.skip {
+		pending = false
+	}
+	return status, pending
+}
+
+func statusOfLevels(f facts) (status string, pending bool) {
 	switch {
 	case f.plannedAt != nil && !f.hasAC && !f.hasScore:
 		return Planned, false
@@ -172,6 +186,7 @@ SELECT p.id, pl.id, pl.name, pl.builtin, COALESCE(pl.engine, ''), COALESCE(pl.ba
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.verdict = 'AC'),
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.score > 0),
        r.problem_id IS NOT NULL, r.status, COALESCE(r.used_editorial, 0), p.planned_at,
+       COALESCE(p.skip_review, 0),
        COALESCE((SELECT group_concat(t.name, char(31)) FROM problem_tag pt JOIN tag t ON t.id = pt.tag_id
                  WHERE pt.problem_id = p.id), ''),
        COALESCE((SELECT group_concat(cause, char(31)) FROM review_cause c WHERE c.problem_id = p.id), '')
@@ -195,7 +210,7 @@ func (s *Store) queryRows(where string, args ...any) ([]Row, error) {
 		if err := rows.Scan(&r.ID, &r.Platform.ID, &r.Platform.Name, &r.Platform.Builtin, &r.Platform.Engine,
 			&r.Platform.BaseURL, &r.PID, &r.Title, &r.URL, &r.DiffRaw, &r.DiffLevel,
 			&r.Attempts, &r.LastAt, &f.hasAC, &f.hasScore, &r.Reviewed, &f.stored, &f.usedEditorial,
-			&f.plannedAt, &tags, &causes); err != nil {
+			&f.plannedAt, &f.skip, &tags, &causes); err != nil {
 			return nil, err
 		}
 		r.Tags = split(tags)
@@ -204,6 +219,7 @@ func (s *Store) queryRows(where string, args ...any) ([]Row, error) {
 		sort.Strings(r.Causes)
 		f.causes = len(r.Causes)
 		r.Status, r.Pending = statusOf(f)
+		r.Skip = f.skip
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -260,7 +276,7 @@ func (s *Store) Problems(f Filter) ([]Row, error) {
 	// The status is worked out in Go, so its filters run here.
 	out := all[:0]
 	for _, r := range all {
-		if (f.Status == "" || r.Status == f.Status) && (!f.Pending || r.Pending) {
+		if (f.Status == "" || r.Status == f.Status) && (!f.Pending || r.Pending) && (!f.Skipped || r.Skip) {
 			out = append(out, r)
 		}
 	}

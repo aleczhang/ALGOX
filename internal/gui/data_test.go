@@ -593,3 +593,68 @@ func TestSavingTheReviewFloorReshapesTheQueue(t *testing.T) {
 		t.Error("the problem did not come back with the floor off")
 	}
 }
+
+func TestSkipRouteTakesAProblemOutOfTheReviewWork(t *testing.T) {
+	h := dataHandler(t)
+	s := h.Data.Store
+	run, err := s.BeginImport("paste", "codeforces", nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.FinishImport(run, store.Batch{
+		Problems:    []store.ProblemIn{{PID: "1A", Title: "Theatre Square", DiffLevel: 2}},
+		Submissions: []store.SubmissionIn{{PID: "1A", SubmittedAt: 100, Verdict: "WA", Source: "paste"}},
+	}, 2); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.Problems(store.Filter{Pending: true})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("pending: %v %v", rows, err)
+	}
+	id := strconv.FormatInt(rows[0].ID, 10)
+	list := func(query string) []store.Row {
+		t.Helper()
+		var got []store.Row
+		if code := call(t, h, "GET", "/api/problems?"+query, "", &got); code != 200 {
+			t.Fatalf("%s: %d", query, code)
+		}
+		return got
+	}
+	var row store.Row
+	if code := call(t, h, "POST", "/api/problems/"+id+"/skip", `{"skip":true}`, &row); code != 200 {
+		t.Fatalf("skip: %d", code)
+	}
+	if !row.Skip || row.Pending {
+		t.Errorf("answer: skip %v, pending %v", row.Skip, row.Pending)
+	}
+	if got := list("pending=1"); len(got) != 0 {
+		t.Errorf("待复盘 still holds %v", got)
+	}
+	if got := list("skipped=1"); len(got) != 1 || got[0].ID != rows[0].ID {
+		t.Errorf("skipped list %v", got)
+	}
+	// The detail page is where it is put back, so it has to show the mark.
+	var d store.Detail
+	if code := call(t, h, "GET", "/api/problems/"+id, "", &d); code != 200 || !d.Skip {
+		t.Errorf("detail: %d, skip %v", code, d.Skip)
+	}
+	if code := call(t, h, "POST", "/api/problems/"+id+"/skip", `{"skip":false}`, &row); code != 200 || row.Skip {
+		t.Errorf("put back: %d, skip %v", code, row.Skip)
+	}
+	if got := list("pending=1"); len(got) != 1 {
+		t.Errorf("待复盘 after putting it back: %v", got)
+	}
+	// What the route refuses: no skip, a bad one, an id that isn't there.
+	for _, c := range []struct {
+		path, body string
+		code       int
+	}{
+		{"/api/problems/" + id + "/skip", `{}`, 400},
+		{"/api/problems/" + id + "/skip", `{"skip":"yes"}`, 400},
+		{"/api/problems/9999/skip", `{"skip":true}`, 404},
+	} {
+		if got := call(t, h, "POST", c.path, c.body, nil); got != c.code {
+			t.Errorf("%s %s: %d, want %d", c.path, c.body, got, c.code)
+		}
+	}
+}

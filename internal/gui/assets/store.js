@@ -48,6 +48,7 @@
       if (f.platform) q.set("platform", f.platform);
       if (f.status) q.set("status", f.status);
       if (f.pending) q.set("pending", "1");
+      if (f.skipped) q.set("skipped", "1");
       for (const l of f.levels || []) q.append("level", l);
       return api("/api/problems?" + q);
     },
@@ -84,6 +85,10 @@
         notes: rv.notes || "", code: rv.code || "", causes: rv.causes || [],
       });
     },
+
+    // setSkip takes one problem out of the review work, or puts it back. It
+    // answers the problem as the list now shows it.
+    async setSkip(id, skip) { return api("/api/problems/" + id + "/skip", { skip: !!skip }); },
 
     // stats answers the statistics page: the calendar, platforms, levels,
     // results and causes.

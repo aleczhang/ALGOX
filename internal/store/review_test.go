@@ -254,3 +254,83 @@ func TestTheReviewFloorKeepsLowLevelProblemsOut(t *testing.T) {
 		t.Error("a floor of 9 was accepted")
 	}
 }
+
+func TestSkipTakesAProblemOutOfTheReviewWork(t *testing.T) {
+	s := queueFixture(t)
+	// Problem 4 is a failed problem nobody has explained yet: it is in 待复盘
+	// and in the queue. Problem 2 stays for the queue's own side: it is in the
+	// queue by its cause, not by waiting for anything.
+	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title, diff_level) VALUES (4, 'atcoder', 'abc350_e', 'Bucket Tool', 4)`)
+	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('atcoder', 4, 500, 'TLE', 'manual')`)
+	pending := func() []int64 {
+		t.Helper()
+		rs, err := s.Problems(Filter{Pending: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids(rs)
+	}
+	if len(pending()) != 1 || pending()[0] != 4 {
+		t.Fatalf("待复盘 %v, want problem 4 only", pending())
+	}
+
+	row, err := s.SetSkip(4, true, day0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !row.Skip || row.Pending {
+		t.Errorf("skipped problem: skip %v, pending %v", row.Skip, row.Pending)
+	}
+	if rs := pending(); len(rs) != 0 {
+		t.Errorf("待复盘 still holds %v", rs)
+	}
+	if len(tasks(t, s)) != 1 {
+		t.Errorf("the queue still holds more than problem 2: %v", tasks(t, s))
+	}
+	rs, err := s.Problems(Filter{Skipped: true})
+	if err != nil || len(rs) != 1 || rs[0].ID != 4 {
+		t.Fatalf("skipped list %v, %v", ids(rs), err)
+	}
+
+	// Putting it back makes it wait again, on a fresh schedule: tomorrow.
+	row, err = s.SetSkip(4, false, day0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row.Skip || !row.Pending {
+		t.Errorf("put back: skip %v, pending %v", row.Skip, row.Pending)
+	}
+	if ts := tasks(t, s); ts[4] != DueAt(day0, 1) {
+		t.Errorf("due %d, want tomorrow", ts[4])
+	}
+	if _, err := s.SetSkip(999, true, day0); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an unknown id: %v", err)
+	}
+}
+
+func TestASkippedProblemStaysSkippedThroughASync(t *testing.T) {
+	s := queueFixture(t)
+	if _, err := s.SetSkip(2, true, day0); err != nil {
+		t.Fatal(err)
+	}
+	// A sync that reads the same problem again — a newer verdict, even — is
+	// the platform talking, not the student: the mark stands.
+	run, err := s.BeginImport("sync", "atcoder", nil, day0.Unix())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.FinishImport(run, Batch{Submissions: []SubmissionIn{
+		{PID: "abc350_d", SubmittedAt: 400, Verdict: "WA", Source: "api"}}}, day0.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	rs, err := s.Problems(Filter{Skipped: true})
+	if err != nil || len(rs) != 1 || rs[0].ID != 2 {
+		t.Fatalf("skipped list %v, %v", ids(rs), err)
+	}
+	if rs[0].Status != "failed" {
+		t.Errorf("status %q, want failed: skipping changes no status", rs[0].Status)
+	}
+	if _, err := s.Task(2); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the sync put it back in the queue: %v", err)
+	}
+}

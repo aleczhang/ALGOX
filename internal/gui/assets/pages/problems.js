@@ -2,7 +2,7 @@
 // submissions and the student's review. The detail opens in place of the
 // list (App.ui.openProblem) and goes back to it with the filters kept.
 (function () {
-  const filter = { q: "", platform: "", status: "", pending: false, levels: [] };
+  const filter = { q: "", platform: "", status: "", pending: false, skipped: false, levels: [] };
   let open = null;
 
   App.page({
@@ -12,8 +12,8 @@
     icon: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5 6h6M5 8.5h6M5 11h3.5"/>',
     render(el) {
       if (App.ui.opening != null) { open = App.ui.opening; App.ui.opening = null; }
-      if (App.ui.pendingOnly) { Object.assign(filter, { q: "", platform: "", status: "", pending: true, levels: [] }); App.ui.pendingOnly = false; open = null; }
-      if (App.ui.planOnly) { Object.assign(filter, { q: "", platform: "", status: "planned", pending: false, levels: [] }); App.ui.planOnly = false; open = null; }
+      if (App.ui.pendingOnly) { Object.assign(filter, { q: "", platform: "", status: "", pending: true, skipped: false, levels: [] }); App.ui.pendingOnly = false; open = null; }
+      if (App.ui.planOnly) { Object.assign(filter, { q: "", platform: "", status: "planned", pending: false, skipped: false, levels: [] }); App.ui.planOnly = false; open = null; }
       if (open != null) detail(el, open); else list(el);
     },
   });
@@ -39,7 +39,13 @@
         App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); })),
       h("div", { class: "toolbar" },
         App.seg([["", "All"], ...Store.FILTER_STATUSES], filter.status, v => { filter.status = v; redraw(); }),
-        h("button", { type: "button", class: "chip" + (filter.pending ? " on" : ""), "aria-pressed": String(filter.pending), onclick: () => { filter.pending = !filter.pending; redraw(); } }, t("To review only"))),
+        // The two review switches answer what is left and what was taken out:
+        // on together they would always be an empty list, so one clears the
+        // other.
+        h("button", { type: "button", class: "chip" + (filter.pending ? " on" : ""), "aria-pressed": String(filter.pending),
+          onclick: () => { filter.pending = !filter.pending; if (filter.pending) filter.skipped = false; redraw(); } }, t("To review only")),
+        h("button", { type: "button", class: "chip" + (filter.skipped ? " on" : ""), "aria-pressed": String(filter.skipped),
+          onclick: () => { filter.skipped = !filter.skipped; if (filter.skipped) filter.pending = false; redraw(); } }, t("Skipped"))),
       h("div", { class: "toolbar" },
         h("div", { class: "muted" }, t("Difficulty")),
         ui.chips(Store.LEVELS.map((name, n) => [n, name, n ? String(n) : ""]), filter.levels, draw)),
@@ -72,7 +78,9 @@
           h("td", null, ui.status(r.status)),
           h("td", { class: "num" }, r.attempts),
           h("td", { class: "muted num" }, ui.date(r.last_at)),
-          h("td", null, r.pending ? h("span", { class: "st" }, h("span", { class: "dot warn" }), t("To review")) : r.reviewed ? t("Yes") : h("span", { class: "muted" }, "—"))))))),
+          h("td", null, r.skip ? h("span", { class: "muted" }, t("Skipped"))
+            : r.pending ? h("span", { class: "st" }, h("span", { class: "dot warn" }), t("To review"))
+              : r.reviewed ? t("Yes") : h("span", { class: "muted" }, "—"))))))),
         h("div", { class: "foot" }, t("{n} problems").replace("{n}", rows.length)));
     }
 
@@ -138,14 +146,28 @@
       } catch (e) { App.toast(e.message); }
     }
 
+    // toggleSkip takes this problem out of the review work, or puts it back:
+    // it leaves 待复盘 and the queue, and keeps everything else. The head's
+    // button and the review card's row below both say the same thing.
+    async function toggleSkip() {
+      try {
+        await Store.setSkip(id, !p.skip);
+        App.toast(p.skip ? t("Reviewed again") : t("This problem is no longer reviewed"));
+        App.render();
+      } catch (e) { App.toast(e.message); }
+    }
+
     el.append(
       ui.dataNote(),
       h("div", { class: "head" },
         h("button", { type: "button", class: "btn", onclick: back }, "‹ ", t("Back")),
         h("div", { class: "grow" }),
         ui.gap(p) ? refreshButton() : "",
+        h("button", { type: "button", class: "btn", onclick: toggleSkip }, t(p.skip ? "Review this one again" : "Don't review this one")),
         p.url ? App.link(p.url, t("Open on {p}").replace("{p}", p.platform.name), "btn") : ""),
       h("h1", null, h("span", { class: "pid" }, p.pid), " ", p.title),
+      p.skip ? h("div", { class: "banner" }, h("span", { class: "dot info" }),
+        t("Out of the review work: it is not waiting to be reviewed, and it is not in today's queue. Its submissions, causes and notes are all still here.")) : "",
       h("div", { class: "meta" },
         kv("Platform", p.platform.name),
         kv("Difficulty", ui.diff(p)),

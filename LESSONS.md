@@ -10,6 +10,16 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-11-30: 待复盘 and the review queue are two different sets
+Writing the test for "take one problem out of the review work" I assumed a
+problem with a cause was in 待复盘. It is the other way round: a cause takes a
+problem *out* of 待复盘 (it is no longer unexplained) and *into* the queue (it
+is worth revisiting). Only one problem was in both, and the test failed on the
+assumption, not the code.
+Rule: when a filter, a count and a queue all read `statusOf`, assert each of
+them against a problem chosen for that reason — and say in the test which
+reason.
+
 ## 2026-11-30: the Luogu paging stopped on a page size the site decides
 A sync stopped on `page*PageSize >= count` with `PageSize` the constant 20 the
 code asked for. The site answers with its own `perPage`; had it changed to 10,

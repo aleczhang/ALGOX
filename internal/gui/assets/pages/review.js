@@ -49,6 +49,16 @@
           App.render();
         } catch (e) { App.toast(e.message); }
       };
+      // skip takes this one problem out of the review work for good: it leaves
+      // today's queue and never comes back until it is put back on its page.
+      const skip = async () => {
+        try {
+          await Store.setSkip(item.id, true);
+          state.at++;
+          App.toast(t("This problem is no longer reviewed"));
+          App.render();
+        } catch (e) { App.toast(e.message); }
+      };
 
       el.append(
         h("div", { class: "review-head" },
@@ -56,6 +66,7 @@
           h("div", { class: "grow" }),
           item.last_at ? h("span", { class: "muted" }, t("Last reviewed {t}").replace("{t}", ui.ago(item.task.last_at))) : "",
           h("div", { class: "grow" }),
+          h("button", { type: "button", class: "btn", onclick: skip }, t("Don't review this one")),
           item.url ? h("a", { class: "btn", href: item.url, target: "_blank", rel: "noopener" }, t("Open on {p}").replace("{p}", item.platform.name)) : ""),
         h("h1", null, h("span", { class: "pid" }, item.pid), " ", item.title),
         h("div", { class: "meta" },
