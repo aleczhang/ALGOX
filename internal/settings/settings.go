@@ -17,10 +17,11 @@ type Settings struct {
 	Theme string `json:"theme"`
 	// Lang is "auto" (follow the system), "zh" or "en".
 	Lang string `json:"lang"`
-	// ReviewFloor is the highest difficulty level that stays out of the
-	// review queue: 1 keeps 入门 out of it, 0 keeps everything. A problem at or
-	// below it is reviewed only if the student wrote a cause or used the
-	// editorial for it (docs/product/p1.md, 复习队列).
+	// ReviewFloor is the highest difficulty level the student is not asked to
+	// explain: 1 stops the questions at 入门, 0 asks about everything. A problem
+	// at or below it waits for no review unless the student wrote a cause or
+	// used the editorial for it, and a cause is what puts a problem in the
+	// review queue (docs/product/p1.md, 复习队列).
 	ReviewFloor int `json:"review_floor"`
 }
 

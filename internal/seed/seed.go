@@ -319,10 +319,14 @@ func fill(s *store.Store, now int64) error {
 	for _, r := range rows {
 		ids[r.Platform.ID+"/"+r.PID] = r.ID
 	}
+	// Written three days ago, so the problems they explain are already due in
+	// the review queue: a demo with an empty queue teaches nothing. A review's
+	// time is when it was written, which the queue's schedule starts from.
+	old := now - 3*86400
 	for _, x := range reviews {
 		minutes := x.rv.minutes
 		if _, err := s.SaveReview(ids[x.platform+"/"+x.pid], store.ReviewInput{UsedEditorial: x.rv.editorial,
-			Minutes: &minutes, Notes: x.rv.notes, Code: x.rv.code, Causes: x.rv.causes}, now); err != nil {
+			Minutes: &minutes, Notes: x.rv.notes, Code: x.rv.code, Causes: x.rv.causes}, old); err != nil {
 			return fmt.Errorf("review %s %s: %w", x.platform, x.pid, err)
 		}
 	}

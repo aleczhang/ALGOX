@@ -26,12 +26,12 @@ App.page({
         dueStat(o.dueCount),
         stat("Problems", o.total),
         stat("Accepted", o.accepted),
-        stat("To review", o.pendingCount, "Not accepted, and no cause yet"),
+        stat("To review", o.pendingCount, "Not explained yet: not passed, or passed only after a struggle"),
         planStat),
       h("div", { class: "sec" }, t("To review")));
 
     const todo = h("div", { class: "card rows" });
-    if (!o.pending.length) todo.append(h("div", { class: "note" }, t("Nothing to review. Every problem not accepted has a cause.")));
+    if (!o.pending.length) todo.append(h("div", { class: "note" }, t("Nothing to explain: everything that could use a review has a cause.")));
     for (const r of o.pending) {
       todo.append(h("button", { type: "button", class: "row link-row", onclick: () => ui.openProblem(r.id) },
         h("div", { class: "l" },

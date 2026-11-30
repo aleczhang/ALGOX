@@ -28,25 +28,26 @@ var migrationFS embed.FS
 // Store is an open algox.db.
 type Store struct {
 	db *sql.DB
-	// review is the highest difficulty level kept out of the review queue;
-	// settings.json's review_floor, applied by SetReviewFloor.
+	// review is the highest difficulty level the student is not asked to
+	// explain; settings.json's review_floor, applied by SetReviewFloor.
 	review atomic.Int32
 }
 
-// reviewFloor is the highest difficulty level kept out of the review queue,
-// 0 for none.
+// reviewFloor is the highest difficulty level the student is not asked to
+// explain, 0 for every level.
 func (s *Store) reviewFloor() int { return int(s.review.Load()) }
 
-// SetReviewFloor sets the highest difficulty level kept out of the review
-// queue (0 keeps everything in) and brings the queue up to date with it: a
-// problem at or below it leaves the queue now, and one above it joins.
+// SetReviewFloor sets the highest difficulty level the student is not asked
+// about (0 asks about everything): a problem at or below it waits for no review
+// unless a cause or the editorial says otherwise. It decides 待复盘, which is
+// derived on every read, so nothing has to be rebuilt; a problem in the queue
+// keeps its place, since a cause is what put it there.
 func (s *Store) SetReviewFloor(level int) error {
 	if level < 0 || level > 8 {
 		return fmt.Errorf("unknown review floor %d", level)
 	}
 	s.review.Store(int32(level))
-	_, _, err := s.SyncTasks(time.Now())
-	return err
+	return nil
 }
 
 // builtins are the platforms every database has.

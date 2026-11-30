@@ -172,6 +172,9 @@
         kv("Platform", p.platform.name),
         kv("Difficulty", ui.diff(p)),
         kv("Status", ui.status(p.status)),
+        // A pass after three rejections is one to explain, and the count is
+        // what says so (docs/product/p0.md, 待复盘).
+        p.failed_before_ac > 0 ? kv("Rejected before the AC", t("{n} times").replace("{n}", p.failed_before_ac)) : "",
         p.contest ? kv("Contest", p.contest.title) : "",
         p.tags.length ? kv("Tags", p.tags.join(" · ")) : ""),
 

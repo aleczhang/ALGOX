@@ -3,7 +3,6 @@ package gui
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -260,10 +259,14 @@ func TestLuoguCookieRoute(t *testing.T) {
 
 func TestReviewRoutes(t *testing.T) {
 	h := dataHandler(t)
-	// A problem that never passed is in the queue, due tomorrow.
+	// A problem that was passed and explained is in the queue, due tomorrow:
+	// the cause is the ticket (docs/product/p1.md, 谁进队列).
 	var res store.ImportResult
-	if c := call(t, h, "POST", "/api/import/manual", `{"platform":"luogu","pid":"P1001","title":"A+B","verdict":"WA"}`, &res); c != 200 {
+	if c := call(t, h, "POST", "/api/import/manual", `{"platform":"luogu","pid":"P1001","title":"A+B","verdict":"AC"}`, &res); c != 200 {
 		t.Fatalf("manual import: %d", c)
+	}
+	if c := call(t, h, "POST", "/api/problems/1/review", `{"causes":["impl_bug"]}`, nil); c != 200 {
+		t.Fatalf("save review: %d", c)
 	}
 	var due []store.DueItem
 	if c := call(t, h, "GET", "/api/review", "", &due); c != 200 || len(due) != 0 {
@@ -533,10 +536,10 @@ func TestRefreshAndGapsRoutes(t *testing.T) {
 	}
 }
 
-func TestSavingTheReviewFloorReshapesTheQueue(t *testing.T) {
+func TestSavingTheReviewFloorDecidesWhatWaits(t *testing.T) {
 	h := dataHandler(t)
 	s := h.Data.Store
-	// A 普及− problem that failed: at a floor of 1 it stays in the queue.
+	// A 普及− problem that failed: at a floor of 1 it waits for a review.
 	run, err := s.BeginImport("paste", "codeforces", nil, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -547,11 +550,6 @@ func TestSavingTheReviewFloorReshapesTheQueue(t *testing.T) {
 	}, 2); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := s.Problems(store.Filter{})
-	if err != nil || len(rows) != 1 {
-		t.Fatalf("problems: %v %v", rows, err)
-	}
-	id := rows[0].ID
 	save := func(floor int) {
 		t.Helper()
 		body := fmt.Sprintf(`{"theme":"auto","lang":"auto","review_floor":%d}`, floor)
@@ -559,38 +557,50 @@ func TestSavingTheReviewFloorReshapesTheQueue(t *testing.T) {
 			t.Fatalf("review_floor %d: %d", floor, code)
 		}
 	}
-	queued := func() bool {
+	// waiting asks the list, as 待复盘 does.
+	waiting := func() bool {
 		t.Helper()
-		if _, err := s.Task(id); errors.Is(err, store.ErrNotFound) {
-			return false
-		} else if err != nil {
-			t.Fatal(err)
+		var rows []store.Row
+		if code := call(t, h, "GET", "/api/problems?pending=1", "", &rows); code != 200 {
+			t.Fatalf("pending list: %d", code)
 		}
-		return true
+		return len(rows) == 1
 	}
-	// The handler's database starts with no floor: the problem waits, and the
-	// review page shows it.
-	if !queued() {
-		t.Fatal("the problem isn't in the queue to begin with")
+	// The handler's database starts with no floor: the problem waits.
+	if !waiting() {
+		t.Fatal("the problem isn't waiting to begin with")
 	}
-	var due []store.DueItem
-	call(t, h, "GET", "/api/review", "", &due)
-	if len(due) != 1 {
-		t.Fatalf("%d problems to review, want 1", len(due))
-	}
-	// A floor of 1 leaves 普及− alone; a floor of 2 takes it out at once.
+	// A floor of 1 leaves 普及− alone; a floor of 2 stops asking about it.
 	save(1)
-	if !queued() {
+	if !waiting() {
 		t.Error("a floor of 1 dropped a 普及− problem")
 	}
 	save(2)
-	if queued() {
-		t.Error("a floor of 2 kept a 普及− problem in the queue")
+	if waiting() {
+		t.Error("a floor of 2 still asks about a 普及− problem")
 	}
 	// Turning the floor off brings it back.
 	save(0)
-	if !queued() {
+	if !waiting() {
 		t.Error("the problem did not come back with the floor off")
+	}
+	// The queue never follows the floor: a pass and a cause put a problem
+	// there, and the floor doesn't take it away.
+	run, err = s.BeginImport("manual", "codeforces", nil, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.FinishImport(run, store.Batch{
+		Submissions: []store.SubmissionIn{{PID: "1A", SubmittedAt: 3, Verdict: "AC", Source: "manual"}},
+	}, 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveReview(1, store.ReviewInput{Causes: []string{"impl_bug"}}, 5); err != nil {
+		t.Fatal(err)
+	}
+	save(8)
+	if _, err := s.Task(1); err != nil {
+		t.Errorf("raising the floor took an explained problem out of the queue: %v", err)
 	}
 }
 

@@ -26,8 +26,8 @@ App.page({
     // "difficulty up to N", and the row's description names the level it means.
     const floor = Number(s.review_floor) || 0;
     const floorDesc = floor === 0
-      ? t("Every problem that isn't passed joins the queue.")
-      : t("Problems at {n} ({name}) and below skip the queue, unless you wrote a cause or used the editorial for one.")
+      ? t("Every problem that could use a review asks for one.")
+      : t("Problems at {n} ({name}) and below aren't asked for a review; one you write a cause for still joins the queue.")
         .replace("{n}", String(floor)).replace("{name}", t(Store.LEVELS[floor]));
     el.append(
       h("div", { class: "sec" }, t("General")),

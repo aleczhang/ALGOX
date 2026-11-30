@@ -31,25 +31,27 @@ type DueItem struct {
 	Task ReviewTask `json:"task"`
 }
 
-// inQueue says whether a problem belongs in the review queue: anything not
-// accepted, and an accepted problem the student once got stuck on
-// (docs/product/p1.md, 谁进队列). A problem at or below the review floor stays
-// out — its level says a revisit is worth nothing — unless the student wrote a
-// cause or used the editorial for it, which says otherwise. Level 0 is 暂无评定,
-// not easy, so it is never skipped.
-func inQueue(f facts, floor int) bool {
+// inQueue says whether a problem belongs in the review queue: it is accepted,
+// and the student wrote a cause for it (docs/product/p1.md, 谁进队列). The cause
+// is the ticket — spaced repetition is for what you have learned and may forget,
+// so a problem nobody has explained, and one that a sync merely reported as
+// passing, stays out. A problem the student says they haven't passed is out too,
+// whatever its submissions say; so is one at or below the review floor, which
+// never asked for a cause in the first place.
+func inQueue(f facts) bool {
 	status, _ := statusOf(f)
-	if f.skip || !((status != "ac" && status != Planned) || f.causes > 0) {
-		return false
-	}
-	return !(floor > 0 && f.diffLevel >= 1 && f.diffLevel <= floor && f.causes == 0 && !f.usedEditorial)
+	return f.causes > 0 && !f.skip && f.plannedAt == nil && (status == "ac" || status == "ac_editorial")
 }
 
 // taskFacts selects what inQueue needs for every problem.
 const taskFactsSQL = `
-SELECT p.id, p.diff_level,
+SELECT p.id,
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.verdict = 'AC'),
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.score > 0),
+       (SELECT count(*) FROM submission s WHERE s.problem_id = p.id AND s.verdict <> 'AC'
+          AND s.submitted_at < COALESCE((SELECT min(s2.submitted_at) FROM submission s2
+                                         WHERE s2.problem_id = p.id AND s2.verdict = 'AC'),
+                                        9223372036854775807)),
        r.status, COALESCE(r.used_editorial, 0),
        (SELECT count(*) FROM review_cause c WHERE c.problem_id = p.id),
        p.planned_at, COALESCE(p.skip_review, 0),
@@ -80,11 +82,12 @@ func (s *Store) SyncTasks(now time.Time) (added, removed int, err error) {
 	var entries []entry
 	for rows.Next() {
 		var e entry
-		if err := rows.Scan(&e.id, &e.f.diffLevel, &e.f.hasAC, &e.f.hasScore, &e.f.stored, &e.f.usedEditorial, &e.f.causes, &e.f.plannedAt, &e.f.skip, &e.hasTask, &e.dueAt); err != nil {
+		if err := rows.Scan(&e.id, &e.f.hasAC, &e.f.hasScore, &e.f.failedBeforeAC, &e.f.stored,
+			&e.f.usedEditorial, &e.f.causes, &e.f.plannedAt, &e.f.skip, &e.hasTask, &e.dueAt); err != nil {
 			rows.Close()
 			return 0, 0, err
 		}
-		e.inQueue = inQueue(e.f, s.reviewFloor())
+		e.inQueue = inQueue(e.f)
 		entries = append(entries, e)
 	}
 	rows.Close()

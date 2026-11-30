@@ -16,6 +16,8 @@ func TestStatusOf(t *testing.T) {
 	}{
 		{"AC", facts{hasAC: true}, "ac", false},
 		{"AC after the editorial", facts{hasAC: true, usedEditorial: true}, "ac_editorial", true},
+		{"AC after three rejections", facts{hasAC: true, failedBeforeAC: StruggleAttempts}, "ac", true},
+		{"AC after two rejections", facts{hasAC: true, failedBeforeAC: StruggleAttempts - 1}, "ac", false},
 		{"a score but no AC", facts{hasScore: true}, "partial", true},
 		{"AC beats a score", facts{hasAC: true, hasScore: true}, "ac", false},
 		{"nothing", facts{}, "failed", true},

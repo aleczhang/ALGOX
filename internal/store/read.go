@@ -42,8 +42,11 @@ type Row struct {
 	Causes    []string `json:"causes"`
 	Pending   bool     `json:"pending"`
 	Skip      bool     `json:"skip"` // taken out of the review work by hand
-	Reviewed  bool     `json:"reviewed"`
-	Attempts  int      `json:"attempts"`
+	// FailedBeforeAC is how many submissions were rejected before the first AC:
+	// three or more make a pass one the student struggled through.
+	FailedBeforeAC int  `json:"failed_before_ac"`
+	Reviewed       bool `json:"reviewed"`
+	Attempts       int  `json:"attempts"`
 	// LastAt is nil for a problem with no submission yet.
 	LastAt *int64 `json:"last_at"`
 }
@@ -119,31 +122,61 @@ func (s *Store) Platforms() ([]Platform, error) {
 // facts are what statusOf needs to know of a problem.
 type facts struct {
 	hasAC, hasScore bool
-	diffLevel       int
-	stored          *string // review.status
-	usedEditorial   bool
-	causes          int
-	plannedAt       *int64 // set while the problem is planned and unattempted
-	skip            bool   // taken out of the review work by hand
+	// failedBeforeAC counts the submissions rejected before the first AC: what
+	// says a pass was struggled through, not merely reached.
+	failedBeforeAC int
+	diffLevel      int
+	stored         *string // review.status
+	usedEditorial  bool
+	causes         int
+	plannedAt      *int64 // set while the problem is planned and unattempted
+	skip           bool   // taken out of the review work by hand
+}
+
+// StruggleAttempts is how many rejected submissions before the first AC make a
+// pass a struggle rather than a solve (docs/product/p0.md, 待复盘).
+const StruggleAttempts = 3
+
+// struggled says the problem was passed only after real trouble: three or more
+// rejections before the first AC, or the editorial was read. It is what makes an
+// accepted problem worth explaining — a first-try accept is not.
+func struggled(f facts) bool {
+	return f.failedBeforeAC >= StruggleAttempts || f.usedEditorial
 }
 
 // statusOf is a problem's review status and whether it waits for a review
-// (docs/product/p0.md, 复盘状态): the student's own status, else the one
-// its submissions give; it waits when it isn't "ac" and has no cause.
+// (docs/product/p0.md, 复盘状态): the student's own status, else the one its
+// submissions give. It waits when nothing explains it yet — it isn't accepted,
+// or it was accepted only after a struggle — and has no cause. The review floor
+// is the store's, not the problem's: waitsForReview applies it.
 // Planned is the status of a problem in the plan with no submission yet. It is
 // derived, never stored: the first submission clears planned_at and the problem
 // is then whatever its submissions and review say.
 const Planned = "planned"
 
-func statusOf(f facts) (status string, pending bool) {
-	status, pending = statusOfLevels(f)
+func statusOf(f facts) (status string, waits bool) {
+	status, _ = statusOfLevels(f)
 	// A problem the student took out of the review work by hand waits for
 	// nothing: it keeps its status, and the list, the Overview's count and the
-	// queue all read this.
-	if f.skip {
-		pending = false
+	// floor's decision all read this.
+	if f.plannedAt != nil || f.skip || f.causes > 0 {
+		return status, false
 	}
-	return status, pending
+	return status, status != "ac" || struggled(f)
+}
+
+// inReviewFloor says the student asked not to be asked about problems this easy
+// (设置 › 跳过复习): at or below the floor, unless a cause or the editorial says
+// the problem is worth it after all. Level 0 is 暂无评定, not easy, and is never
+// skipped.
+func inReviewFloor(f facts, floor int) bool {
+	return floor > 0 && f.diffLevel >= 1 && f.diffLevel <= floor && f.causes == 0 && !f.usedEditorial
+}
+
+// waitsForReview is 待复盘 for a store whose floor is floor.
+func waitsForReview(f facts, floor int) bool {
+	_, waits := statusOf(f)
+	return waits && !inReviewFloor(f, floor)
 }
 
 func statusOfLevels(f facts) (status string, pending bool) {
@@ -165,7 +198,7 @@ func statusOfLevels(f facts) (status string, pending bool) {
 	default:
 		status = "failed"
 	}
-	return status, status != "ac" && f.causes == 0
+	return status, false
 }
 
 // submittedStatus is the status the review and the submissions decide, with
@@ -185,6 +218,12 @@ SELECT p.id, pl.id, pl.name, pl.builtin, COALESCE(pl.engine, ''), COALESCE(pl.ba
        (SELECT max(submitted_at) FROM submission s WHERE s.problem_id = p.id),
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.verdict = 'AC'),
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.score > 0),
+       -- how many were rejected before the first AC: a pass after three of them
+       -- is one the student struggled through (statusOf)
+       (SELECT count(*) FROM submission s WHERE s.problem_id = p.id AND s.verdict <> 'AC'
+          AND s.submitted_at < COALESCE((SELECT min(s2.submitted_at) FROM submission s2
+                                         WHERE s2.problem_id = p.id AND s2.verdict = 'AC'),
+                                        9223372036854775807)),
        r.problem_id IS NOT NULL, r.status, COALESCE(r.used_editorial, 0), p.planned_at,
        COALESCE(p.skip_review, 0),
        COALESCE((SELECT group_concat(t.name, char(31)) FROM problem_tag pt JOIN tag t ON t.id = pt.tag_id
@@ -209,8 +248,8 @@ func (s *Store) queryRows(where string, args ...any) ([]Row, error) {
 		var tags, causes string
 		if err := rows.Scan(&r.ID, &r.Platform.ID, &r.Platform.Name, &r.Platform.Builtin, &r.Platform.Engine,
 			&r.Platform.BaseURL, &r.PID, &r.Title, &r.URL, &r.DiffRaw, &r.DiffLevel,
-			&r.Attempts, &r.LastAt, &f.hasAC, &f.hasScore, &r.Reviewed, &f.stored, &f.usedEditorial,
-			&f.plannedAt, &f.skip, &tags, &causes); err != nil {
+			&r.Attempts, &r.LastAt, &f.hasAC, &f.hasScore, &f.failedBeforeAC, &r.Reviewed,
+			&f.stored, &f.usedEditorial, &f.plannedAt, &f.skip, &tags, &causes); err != nil {
 			return nil, err
 		}
 		r.Tags = split(tags)
@@ -218,8 +257,11 @@ func (s *Store) queryRows(where string, args ...any) ([]Row, error) {
 		sort.Strings(r.Tags)
 		sort.Strings(r.Causes)
 		f.causes = len(r.Causes)
+		f.diffLevel = r.DiffLevel
 		r.Status, r.Pending = statusOf(f)
+		r.Pending = r.Pending && !inReviewFloor(f, s.reviewFloor())
 		r.Skip = f.skip
+		r.FailedBeforeAC = f.failedBeforeAC
 		out = append(out, r)
 	}
 	return out, rows.Err()

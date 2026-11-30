@@ -10,6 +10,20 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-11-30: a queue that mixed "not solved" with "may forget" became a backlog
+The review queue admitted anything not accepted, so it filled with problems the
+student had never solved — 87 of them in a real database, every one still
+unanswered, and none of them from the "learned but may forget" population the
+spaced schedule is for. A problem nobody had solved can't be "forgotten": the
+first answer can only be 忘了, which repeats 1 day forever, or a manual 记得 that
+fakes progress. Meanwhile the accepted problems the student had actually
+struggled with (236 of 863 had a failed attempt first) were never queued at all,
+because the only rule was the pass/fail bit.
+Rule: decide what a list is *for* before deciding what enters it. A spaced
+schedule takes what is learned and may be forgotten — so its ticket is evidence
+of learning (an explanation the student wrote), not the absence of a result.
+Unsolved work needs a retry list, not intervals.
+
 ## 2026-11-30: a site's palette is designed for its own label, not for our text
 Difficulty levels took Luogu's colours, and Luogu's own values are what
 `/_lfe/config` names — pink, orange, gold, green, cyan, blue, purple, lapis.

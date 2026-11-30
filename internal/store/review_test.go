@@ -8,13 +8,21 @@ import (
 
 var day0 = time.Date(2026, 5, 1, 9, 0, 0, 0, time.Local)
 
-// queueFixture is three problems: 1 accepted with a cause (in the queue),
-// 2 never accepted (in the queue), 3 accepted with nothing wrong (out).
+// queueFixture is three problems (docs/product/p1.md, 谁进队列): 2 is accepted
+// and explained, so it is in the queue; 1 is accepted with no cause yet, and 3
+// was accepted and never explained, so both are out.
 func queueFixture(t *testing.T) *Store {
 	t.Helper()
 	s := fixture(t)
 	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('atcoder', 3, 10, 'AC', 'manual')`)
 	if _, err := s.SaveReview(3, ReviewInput{}, day0.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	// 2 has a WA and a cause; the AC makes it a problem that was solved and
+	// explained, which is what the queue holds. Writing a submission this way
+	// skips the import that would have queued it, so the queue is rebuilt.
+	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('atcoder', 2, 400, 'AC', 'manual')`)
+	if _, _, err := s.SyncTasks(day0); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -40,14 +48,17 @@ func tasks(t *testing.T, s *Store) map[int64]int64 {
 
 func TestQueueEntryFollowsTheReview(t *testing.T) {
 	s := queueFixture(t)
-	// fixture: 1 has an AC and no cause yet, 2 has a WA and a cause, 3 was
-	// just accepted, so only 2 is in the queue.
+	// Only 2 is both accepted and explained; 1 is accepted with no cause yet
+	// and 3 was accepted and never explained.
 	ts := tasks(t, s)
 	if len(ts) != 1 {
 		t.Fatalf("%d problems queued, want 1 (problem 2 only)", len(ts))
 	}
 	if _, ok := ts[1]; ok {
 		t.Error("problem 1 is accepted with no cause yet, so it shouldn't be queued")
+	}
+	if _, ok := ts[3]; ok {
+		t.Error("problem 3 was never explained, so it shouldn't be queued")
 	}
 	if ts[2] != DueAt(day0, 1) {
 		t.Errorf("problem 2 due %d, want tomorrow", ts[2])
@@ -171,11 +182,12 @@ func TestDueOrdersOverdueThenEasier(t *testing.T) {
 }
 
 func TestOpenSeedsTheQueueForStoredProblems(t *testing.T) {
-	s := fixture(t) // problem 2 has a WA and a cause
+	s := fixture(t) // problem 2 has a WA, a cause and (below) an AC
 	path := ""
 	if err := s.db.QueryRow("PRAGMA database_list").Scan(new(string), new(string), &path); err != nil {
 		t.Fatal(err)
 	}
+	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('atcoder', 2, 400, 'AC', 'manual')`)
 	if _, err := s.db.Exec("DELETE FROM review_task"); err != nil {
 		t.Fatal(err)
 	}
@@ -185,11 +197,11 @@ func TestOpenSeedsTheQueueForStoredProblems(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer again.Close()
-	// Problems 2 and 3 have no AC, so both belong in the queue; problem 1
-	// is accepted with no cause and doesn't.
+	// Problem 2 is accepted and explained, so it belongs in the queue; 1 is
+	// accepted with no cause, and 3 was never accepted.
 	ids := tasks(t, again)
-	if len(ids) != 2 {
-		t.Errorf("%d tasks seeded, want 2 (problems 2 and 3): %v", len(ids), ids)
+	if len(ids) != 1 {
+		t.Errorf("%d tasks seeded, want 1 (problem 2): %v", len(ids), ids)
 	}
 	if _, ok := ids[2]; !ok {
 		t.Errorf("problem 2 wasn't queued: %v", ids)
@@ -199,13 +211,14 @@ func TestOpenSeedsTheQueueForStoredProblems(t *testing.T) {
 	}
 }
 
-func TestTheReviewFloorKeepsLowLevelProblemsOut(t *testing.T) {
+func TestTheReviewFloorDecidesWhatIsAskedAbout(t *testing.T) {
 	s := fixture(t)
-	// Five problems, all unpassed: levels 1, 2, 0, 1 and 1. 4 has a cause and
-	// 5 has a review that used the editorial, which is what keeps them in.
+	// Five problems nobody has explained: 1, 3 and 4 are 入门 (1), 2 is 普及−
+	// (2) and 5 has no level at all (暂无评定, which is not easy). 4 has a cause
+	// and 5 used the editorial, which is what keeps them in at every floor.
 	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title, diff_level) VALUES (4, 'codeforces', '4B', 'Before an Exam', 1)`)
 	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title, diff_level) VALUES (5, 'codeforces', '4C', 'Registration', 1)`)
-	// 1 failed for good: the fixture's later AC would keep it out as passed.
+	// 1 failed for good: the fixture's AC would keep it out as passed.
 	exec(t, s, `DELETE FROM submission WHERE problem_id = 1 AND verdict = 'AC'`)
 	exec(t, s, `UPDATE problem SET diff_level = 2 WHERE id = 2`)
 	// Only the level decides for 2: the fixture's cause would keep it in.
@@ -218,40 +231,63 @@ func TestTheReviewFloorKeepsLowLevelProblemsOut(t *testing.T) {
 	exec(t, s, `INSERT INTO review (problem_id, updated_at) VALUES (4, 100)`)
 	exec(t, s, `INSERT INTO review_cause VALUES (4, 'wrong_idea')`)
 
-	queued := func() []int64 {
-		t.Helper()
-		var out []int64
-		for id := range tasks(t, s) {
-			out = append(out, id)
-		}
-		return out
-	}
-	has := func(floor int, want ...int64) {
+	waits := func(floor int) map[int64]bool {
 		t.Helper()
 		if err := s.SetReviewFloor(floor); err != nil {
 			t.Fatal(err)
 		}
-		got := queued()
-		if len(got) != len(want) {
-			t.Fatalf("floor %d queued %v, want %v", floor, got, want)
+		rows, err := s.Problems(Filter{})
+		if err != nil {
+			t.Fatal(err)
 		}
-		for _, id := range want {
-			if _, ok := tasks(t, s)[id]; !ok {
-				t.Fatalf("floor %d: problem %d is out of the queue", floor, id)
+		out := map[int64]bool{}
+		for _, r := range rows {
+			out[r.ID] = r.Pending
+		}
+		return out
+	}
+	has := func(floor int, at ...int64) {
+		t.Helper()
+		got := waits(floor)
+		for id, pending := range got {
+			want := false
+			for _, w := range at {
+				if w == id {
+					want = true
+				}
+			}
+			if pending != want {
+				t.Errorf("floor %d: problem %d pending %v, want %v", floor, id, pending, want)
 			}
 		}
 	}
-	// 1 入门 alone is out; 2 普及− is above it, 3 has no level (暂无评定, which
-	// is not easy), 4 has a cause, 5 used the editorial.
-	has(1, 2, 3, 4, 5)
+	// 1 入门 alone is out; 2 普及− is above it, 3 has no level, 4 has a cause
+	// (so it isn't waiting for one) and 5 used the editorial.
+	has(1, 2, 3, 5)
 	// A floor of 2 takes 普及− with it.
-	has(2, 3, 4, 5)
-	// Off is every problem again, including the 入门 one.
-	has(0, 1, 2, 3, 4, 5)
+	has(2, 3, 5)
+	// Off asks about every problem again, including the 入门 one.
+	has(0, 1, 2, 3, 5)
 	// And back on, which is what saving the setting does.
-	has(1, 2, 3, 4, 5)
+	has(1, 2, 3, 5)
 	if err := s.SetReviewFloor(9); err == nil {
 		t.Error("a floor of 9 was accepted")
+	}
+
+	// The floor decides what is asked about, not what is in the queue: a
+	// problem leaves it only when its cause does.
+	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('atcoder', 2, 500, 'AC', 'manual')`)
+	if _, err := s.SaveReview(2, ReviewInput{Causes: []string{"edge_case"}}, day0.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := tasks(t, s)[2]; !ok {
+		t.Fatal("an explained problem is not in the queue")
+	}
+	if err := s.SetReviewFloor(8); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := tasks(t, s)[2]; !ok {
+		t.Error("raising the floor took an explained problem out of the queue")
 	}
 }
 
@@ -292,7 +328,8 @@ func TestSkipTakesAProblemOutOfTheReviewWork(t *testing.T) {
 		t.Fatalf("skipped list %v, %v", ids(rs), err)
 	}
 
-	// Putting it back makes it wait again, on a fresh schedule: tomorrow.
+	// Putting it back makes it wait again — but it was never accepted, so it
+	// waits to be explained, not to be reviewed: no task.
 	row, err = s.SetSkip(4, false, day0)
 	if err != nil {
 		t.Fatal(err)
@@ -300,8 +337,8 @@ func TestSkipTakesAProblemOutOfTheReviewWork(t *testing.T) {
 	if row.Skip || !row.Pending {
 		t.Errorf("put back: skip %v, pending %v", row.Skip, row.Pending)
 	}
-	if ts := tasks(t, s); ts[4] != DueAt(day0, 1) {
-		t.Errorf("due %d, want tomorrow", ts[4])
+	if ts := tasks(t, s); len(ts) != 1 {
+		t.Errorf("an unaccepted problem came back to the queue: %v", ts)
 	}
 	if _, err := s.SetSkip(999, true, day0); !errors.Is(err, ErrNotFound) {
 		t.Errorf("an unknown id: %v", err)
@@ -320,17 +357,102 @@ func TestASkippedProblemStaysSkippedThroughASync(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.FinishImport(run, Batch{Submissions: []SubmissionIn{
-		{PID: "abc350_d", SubmittedAt: 400, Verdict: "WA", Source: "api"}}}, day0.Unix()); err != nil {
+		{PID: "abc350_d", SubmittedAt: 500, Verdict: "WA", Source: "api"}}}, day0.Unix()); err != nil {
 		t.Fatal(err)
 	}
 	rs, err := s.Problems(Filter{Skipped: true})
 	if err != nil || len(rs) != 1 || rs[0].ID != 2 {
 		t.Fatalf("skipped list %v, %v", ids(rs), err)
 	}
-	if rs[0].Status != "failed" {
-		t.Errorf("status %q, want failed: skipping changes no status", rs[0].Status)
+	if rs[0].Status != "ac" {
+		t.Errorf("status %q, want ac: skipping changes no status", rs[0].Status)
 	}
 	if _, err := s.Task(2); !errors.Is(err, ErrNotFound) {
 		t.Errorf("the sync put it back in the queue: %v", err)
+	}
+}
+
+func TestAPassAfterThreeRejectionsWaitsForAReview(t *testing.T) {
+	s, _ := open(t)
+	// Three problems, all accepted: 1 was passed on the third try (two
+	// rejections), 2 on the fourth (three rejections), 3 on the first.
+	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title, diff_level) VALUES (1, 'codeforces', '4A', 'Watermelon', 2)`)
+	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title, diff_level) VALUES (2, 'codeforces', '4B', 'Before an Exam', 2)`)
+	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title, diff_level) VALUES (3, 'codeforces', '4C', 'Registration', 2)`)
+	for _, x := range []struct {
+		id    int64
+		at    int64
+		verts []string
+	}{
+		{1, 100, []string{"WA", "WA", "AC"}},
+		{2, 200, []string{"WA", "WA", "WA", "AC"}},
+		{3, 300, []string{"AC"}},
+	} {
+		for i, v := range x.verts {
+			exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('codeforces', ?, ?, ?, 'api')`,
+				x.id, x.at+int64(i), v)
+		}
+	}
+	rows, err := s.Problems(Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[int64]Row{}
+	for _, r := range rows {
+		byID[r.ID] = r
+	}
+	// Two rejections is a solve that took a second look; three is a struggle.
+	if byID[1].Pending || byID[1].Status != "ac" || byID[1].FailedBeforeAC != 2 {
+		t.Errorf("two rejections: pending %v status %q before %d", byID[1].Pending, byID[1].Status, byID[1].FailedBeforeAC)
+	}
+	if !byID[2].Pending || byID[2].Status != "ac" || byID[2].FailedBeforeAC != 3 {
+		t.Errorf("three rejections: pending %v status %q before %d", byID[2].Pending, byID[2].Status, byID[2].FailedBeforeAC)
+	}
+	if byID[3].Pending || byID[3].FailedBeforeAC != 0 {
+		t.Errorf("a first-try pass waits for a review: %v, before %d", byID[3].Pending, byID[3].FailedBeforeAC)
+	}
+	// Only a pass that was explained enters the queue, struggle or not.
+	if _, _, err := s.SyncTasks(day0); err != nil {
+		t.Fatal(err)
+	}
+	if ts := tasks(t, s); len(ts) != 0 {
+		t.Errorf("the queue holds %v, and nobody has explained anything", ts)
+	}
+	if _, err := s.SaveReview(2, ReviewInput{Causes: []string{"wrong_idea"}}, day0.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if ts := tasks(t, s); len(ts) != 1 || ts[2] == 0 {
+		t.Errorf("an explained struggled pass is not queued: %v", ts)
+	}
+}
+
+func TestTheQueueDropsProblemsThatWereNeverAccepted(t *testing.T) {
+	// A database written by the older rule: a problem with a WA and a cause,
+	// no AC, was queued. It leaves now, and its answers stay.
+	s, _ := open(t)
+	exec(t, s, `INSERT INTO problem (id, platform_id, pid, title) VALUES (1, 'atcoder', 'abc350_d', 'New Friends')`)
+	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('atcoder', 1, 100, 'WA', 'api')`)
+	exec(t, s, `INSERT INTO review (problem_id, notes, updated_at) VALUES (1, 'greedy fails', 100)`)
+	exec(t, s, `INSERT INTO review_cause VALUES (1, 'wrong_idea')`)
+	exec(t, s, `INSERT INTO review_task (problem_id, due_at, interval_d, added_at) VALUES (1, ?, 1, ?)`, DueAt(day0, 1), day0.Unix())
+	exec(t, s, `INSERT INTO review_log (problem_id, at, grade, interval_d) VALUES (1, ?, 'remembered', 2)`, day0.Unix())
+
+	if _, _, err := s.SyncTasks(day0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Task(1); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a problem that was never accepted is still queued: %v", err)
+	}
+	var n int
+	if err := s.db.QueryRow("SELECT count(*) FROM review_log WHERE problem_id = 1").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Error("the answers went with the task")
+	}
+	// It still waits for nothing: the cause explains it.
+	rows, _ := s.Problems(Filter{Pending: true})
+	if len(rows) != 0 {
+		t.Errorf("待复盘 %v", ids(rows))
 	}
 }
