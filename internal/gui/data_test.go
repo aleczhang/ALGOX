@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -295,5 +296,36 @@ func TestStatsRoute(t *testing.T) {
 	}
 	if st.Submissions != 1 || today != 1 || len(st.ByVerdict) != 1 || st.ByVerdict[0].Verdict != "AC" {
 		t.Errorf("stats %+v", st)
+	}
+}
+
+func TestLinkRoute(t *testing.T) {
+	h := dataHandler(t)
+	var p store.Platform
+	call(t, h, "POST", "/api/platforms", `{"name":"XX OJ","base_url":"https://oj.example.com"}`, &p)
+
+	// got is the route's answer as "platform pid", empty when it knows no
+	// such link.
+	got := func(link string) string {
+		var l *store.Link
+		if c := call(t, h, "GET", "/api/link?url="+url.QueryEscape(link), "", &l); c != 200 {
+			t.Fatalf("%s: %d", link, c)
+		}
+		if l == nil {
+			return ""
+		}
+		return l.Platform + " " + l.PID
+	}
+	cases := map[string]string{
+		"https://codeforces.com/problemset/problem/1999/c":  "codeforces 1999C",
+		"https://atcoder.jp/contests/abc350/tasks/abc350_d": "atcoder abc350_d",
+		"https://www.luogu.com.cn/problem/P3372":            "luogu P3372",
+		"https://oj.example.com/problem/1003":               p.ID + " 1003",
+		"https://example.com/nothing":                       "",
+	}
+	for link, want := range cases {
+		if g := got(link); g != want {
+			t.Errorf("%s: %q, want %q", link, g, want)
+		}
 	}
 }

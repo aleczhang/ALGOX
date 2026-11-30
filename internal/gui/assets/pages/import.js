@@ -124,9 +124,21 @@
       const title = h("input", { class: "field full", placeholder: t("Title"), "aria-label": t("Title") });
       const found = h("div", { class: "d" }, t("Paste the problem's link"));
       url.addEventListener("input", () => {
-        const m = Store.parseUrl(url.value.trim());
-        Object.assign(f, m || { platform: "", pid: "" });
-        found.textContent = m ? platforms.find(p => p.id === m.platform).name + " · " + m.pid : url.value ? t("Not a link ALGOX knows") : t("Paste the problem's link");
+        // Go reads the link and answers the platform and the problem's id,
+        // or null. An answer that comes after a later keystroke is dropped.
+        const v = url.value.trim();
+        const none = () => {
+          Object.assign(f, { platform: "", pid: "" });
+          found.textContent = v ? t("Not a link ALGOX knows") : t("Paste the problem's link");
+        };
+        if (!v) { none(); return; }
+        Store.parseLink(v).then(m => {
+          if (url.value.trim() !== v) return;
+          const p = m && platforms.find(x => x.id === m.platform);
+          if (!p) { none(); return; }
+          Object.assign(f, { platform: m.platform, pid: m.pid });
+          found.textContent = p.name + " · " + m.pid;
+        }, none);
       });
       const vbox = h("span");
       const drawV = () => vbox.replaceChildren(App.seg(Store.VERDICTS.slice(0, 4).map(v => [v, v]), f.verdict, v => { f.verdict = v; drawV(); }));

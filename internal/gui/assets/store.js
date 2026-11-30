@@ -1,7 +1,8 @@
 // Store is the pages' only way to the data: problems, submissions, reviews,
 // accounts and imports, from algox.db through /api/* (internal/gui/data.go,
 // internal/store). The kinds below are the values the schema allows; Go
-// checks them too. Pasted tables and links are still read here.
+// checks them too. A pasted table is still read here; a pasted problem link
+// is read by Go, which knows each platform's address.
 (function () {
 
   // The kinds the schema allows. The labels are English keys for t().
@@ -24,14 +25,12 @@
   ];
   const LEVELS = ["Unknown", "Entry", "Junior−", "Junior", "Junior+/Senior−", "Senior", "Senior+/Provincial−", "Provincial/NOI−", "NOI/NOI+/CTSC"];
 
-  // known is the platforms as last fetched, for parseUrl.
-  let known = [];
   const api = (path, body) => App.api(path, body);
 
   const Store = {
     VERDICTS, STATUSES, CAUSES, LEVELS,
 
-    async platforms() { known = await api("/api/platforms"); return known; },
+    async platforms() { return api("/api/platforms"); },
 
     // addPlatform adds a platform of the user's own and answers it.
     async addPlatform(name) { return api("/api/platforms", { name, engine: "", base_url: "" }); },
@@ -104,18 +103,10 @@
     // import's id; the import list shows it running until it ends.
     async sync(accountId) { return (await api("/api/accounts/" + accountId + "/sync", {})).run; },
 
-    // parseUrl names the platform and the problem id in a problem's link, or
-    // answers null.
-    parseUrl(url) {
-      let m;
-      if ((m = url.match(/codeforces\.com\/(?:problemset\/problem|contest)\/(\d+)\/(?:problem\/)?([A-Z]\d?)/i))) return { platform: "codeforces", pid: m[1] + m[2].toUpperCase() };
-      if ((m = url.match(/atcoder\.jp\/contests\/[^/]+\/tasks\/([a-z0-9_]+)/i))) return { platform: "atcoder", pid: m[1] };
-      if ((m = url.match(/luogu\.com\.cn\/problem\/([A-Z]+\d+)/i))) return { platform: "luogu", pid: m[1].toUpperCase() };
-      for (const p of known.filter(x => !x.builtin && x.base_url)) {
-        if (url.startsWith(p.base_url) && (m = url.match(/\/p(?:roblem)?\/([^/?#]+)/))) return { platform: p.id, pid: m[1] };
-      }
-      return null;
-    },
+    // parseLink names the platform and the problem id in a problem's link,
+    // or answers null. Go reads it, because it knows the built-in platforms'
+    // shapes and each custom platform's base_url.
+    async parseLink(url) { return api("/api/link?" + new URLSearchParams({ url })); },
 
     // addManual adds one problem with one submission, as the Import page's
     // manual form gives them, and answers the problem's id. A problem

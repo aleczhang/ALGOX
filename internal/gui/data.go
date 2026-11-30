@@ -78,6 +78,10 @@ func (h *Handler) dataRoutes() {
 	h.mux.HandleFunc("GET /api/luogu/cookie", h.plain(0, h.luoguCookie))
 	h.mux.HandleFunc("POST /api/luogu/cookie", h.plain(http.StatusBadRequest, h.setLuoguCookie))
 	h.mux.HandleFunc("DELETE /api/luogu/cookie", h.plain(0, h.clearLuoguCookie))
+	// A pasted problem link is read here, where the platforms are.
+	get("/api/link", func(s *store.Store, r *http.Request) (any, error) {
+		return s.ParseLink(r.URL.Query().Get("url"))
+	})
 	post("/api/import/paste", importPaste)
 	post("/api/import/manual", addManual)
 }
