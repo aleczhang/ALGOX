@@ -66,6 +66,7 @@ func (h *Handler) dataRoutes() {
 		return s.Problem(id)
 	})
 	post("/api/problems/{id}/review", saveReview)
+	h.planRoutes(post)
 	get("/api/overview", overview)
 	get("/api/review", func(s *store.Store, _ *http.Request) (any, error) { return s.Due(time.Now()) })
 	get("/api/stats", func(s *store.Store, _ *http.Request) (any, error) { return s.Stats(time.Now()) })

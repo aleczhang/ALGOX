@@ -9,7 +9,9 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"sync"
 
+	"algox/internal/catalog"
 	"algox/internal/settings"
 )
 
@@ -37,8 +39,13 @@ type Handler struct {
 	// to Wails' browser; it is nil in a browser and in `algox web`, where the
 	// page opens its own links.
 	OpenURL func(url string) error
+	// Catalog, when set, replaces the real catalogue the plan reads from
+	// (tests, which must not use the network).
+	Catalog *catalog.Resolver
 
-	mux *http.ServeMux
+	mux  *http.ServeMux
+	plan sync.Once // the catalogue resolver, made when the plan first asks
+	cat  *catalog.Resolver
 }
 
 // NewHandler builds the routes.

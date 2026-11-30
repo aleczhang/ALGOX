@@ -120,13 +120,25 @@ type facts struct {
 	stored          *string // review.status
 	usedEditorial   bool
 	causes          int
+	plannedAt       *int64 // set while the problem is planned and unattempted
 }
 
 // statusOf is a problem's review status and whether it waits for a review
 // (docs/product/p0.md, 复盘状态): the student's own status, else the one
 // its submissions give; it waits when it isn't "ac" and has no cause.
+// Planned is the status of a problem in the plan with no submission yet. It is
+// derived, never stored: the first submission clears planned_at and the problem
+// is then whatever its submissions and review say.
+const Planned = "planned"
+
 func statusOf(f facts) (status string, pending bool) {
 	switch {
+	case f.plannedAt != nil && !f.hasAC && !f.hasScore:
+		return Planned, false
+	case f.plannedAt != nil && f.stored == nil:
+		// Attempted while the mark is still there (an older row, or a sync that
+		// has not cleared it yet): the submissions decide.
+		return submittedStatus(f), false
 	case f.stored != nil:
 		status = *f.stored
 	case f.hasAC && f.usedEditorial:
@@ -141,6 +153,14 @@ func statusOf(f facts) (status string, pending bool) {
 	return status, status != "ac" && f.causes == 0
 }
 
+// submittedStatus is the status the review and the submissions decide, with
+// the plan's say removed.
+func submittedStatus(f facts) string {
+	f.plannedAt = nil
+	status, _ := statusOf(f)
+	return status
+}
+
 // rowsSQL selects Row's columns and statusOf's facts for each problem;
 // callers add WHERE clauses on p (problem) and pl (platform).
 const rowsSQL = `
@@ -150,7 +170,7 @@ SELECT p.id, pl.id, pl.name, pl.builtin, COALESCE(pl.engine, ''), COALESCE(pl.ba
        (SELECT max(submitted_at) FROM submission s WHERE s.problem_id = p.id),
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.verdict = 'AC'),
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.score > 0),
-       r.problem_id IS NOT NULL, r.status, COALESCE(r.used_editorial, 0),
+       r.problem_id IS NOT NULL, r.status, COALESCE(r.used_editorial, 0), p.planned_at,
        COALESCE((SELECT group_concat(t.name, char(31)) FROM problem_tag pt JOIN tag t ON t.id = pt.tag_id
                  WHERE pt.problem_id = p.id), ''),
        COALESCE((SELECT group_concat(cause, char(31)) FROM review_cause c WHERE c.problem_id = p.id), '')
@@ -174,7 +194,7 @@ func (s *Store) queryRows(where string, args ...any) ([]Row, error) {
 		if err := rows.Scan(&r.ID, &r.Platform.ID, &r.Platform.Name, &r.Platform.Builtin, &r.Platform.Engine,
 			&r.Platform.BaseURL, &r.PID, &r.Title, &r.URL, &r.DiffRaw, &r.DiffLevel,
 			&r.Attempts, &r.LastAt, &f.hasAC, &f.hasScore, &r.Reviewed, &f.stored, &f.usedEditorial,
-			&tags, &causes); err != nil {
+			&f.plannedAt, &tags, &causes); err != nil {
 			return nil, err
 		}
 		r.Tags = split(tags)
@@ -430,7 +450,10 @@ type Overview struct {
 	RecentSubs   int   `json:"recentSubs"` // in the 30 days before now
 	// DueCount is how many problems wait for a review today; the page fills
 	// it in from DueCount, which needs a time.
-	DueCount   int             `json:"dueCount"`
+	DueCount int `json:"dueCount"`
+	// Planned is how many problems are in the plan and not attempted yet; the
+	// other counts here leave them out, since nothing has happened to them.
+	Planned    int             `json:"planned"`
 	ByPlatform []PlatformCount `json:"byPlatform"` // platforms with a problem
 	Accounts   []Account       `json:"accounts"`
 }
@@ -445,9 +468,14 @@ func (s *Store) Overview(now int64) (*Overview, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := &Overview{Total: len(all), Pending: []Row{}, ByPlatform: []PlatformCount{}}
+	o := &Overview{Pending: []Row{}, ByPlatform: []PlatformCount{}}
 	counts := map[string]*PlatformCount{}
 	for _, r := range all {
+		if r.Status == Planned {
+			o.Planned++
+			continue
+		}
+		o.Total++
 		c := counts[r.Platform.ID]
 		if c == nil {
 			c = &PlatformCount{Platform: r.Platform}

@@ -95,8 +95,13 @@ func (s *Store) Stats(now time.Time) (*Stats, error) {
 	}
 	platforms := map[string]*PlatformCount{}
 	levels := map[int]*Level{}
-	st.Problems = len(all)
 	for _, r := range all {
+		// A planned problem has had nothing happen to it yet: counting it would
+		// pull every pass rate down for work not started.
+		if r.Status == Planned {
+			continue
+		}
+		st.Problems++
 		p := platforms[r.Platform.ID]
 		if p == nil {
 			p = &PlatformCount{Platform: r.Platform}

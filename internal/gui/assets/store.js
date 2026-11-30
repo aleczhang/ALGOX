@@ -24,11 +24,14 @@
     ["unknown_algo", "Didn't know the algorithm"],
   ];
   const LEVELS = ["Unknown", "Entry", "Junior−", "Junior", "Junior+/Senior−", "Senior", "Senior+/Provincial−", "Provincial/NOI−", "NOI/NOI+/CTSC"];
+  // What the list can filter by: the statuses a review can hold, plus the
+  // plan, which is derived from the problem and never stored as a review.
+  const FILTER_STATUSES = [...STATUSES, ["planned", "Planned"]];
 
   const api = (path, body) => App.api(path, body);
 
   const Store = {
-    VERDICTS, STATUSES, CAUSES, LEVELS,
+    VERDICTS, STATUSES, FILTER_STATUSES, CAUSES, LEVELS,
 
     async platforms() { return api("/api/platforms"); },
 
@@ -48,6 +51,18 @@
       for (const l of f.levels || []) q.append("level", l);
       return api("/api/problems?" + q);
     },
+
+    // planPreview reads pasted lines — a problem's address, or "platform pid" —
+    // and answers what they would add: {items, failed}. It writes nothing.
+    async planPreview(links) { return api("/api/plan/preview", { links }); },
+
+    // planAdd does the same and puts the problems in the plan. A problem that
+    // was already planned is counted, not moved.
+    async planAdd(links) { return api("/api/plan/add", { links }); },
+
+    // planRemove takes a problem out of the plan. One that was only planned is
+    // deleted rather than left behind.
+    async planRemove(id) { return api("/api/plan/" + id + "/remove", {}); },
 
     // problem answers one problem with its contest, submissions (newest
     // first) and review (an empty one when there is none yet).

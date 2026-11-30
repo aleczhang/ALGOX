@@ -163,6 +163,9 @@ body.mac.window .top { height: 50px; padding-top: 2px; }
 .accent { color: var(--accent); }
 .pid { font: 500 12px var(--code); color: var(--fg-2); }
 .cards.four { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+/* the Overview's five counts: one row at every width, so the last one doesn't
+   sit alone on a line of its own */
+.cards.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .stat .d { margin-top: 2px; font-size: 11.5px; color: var(--muted); }
 .dot.bad { background: var(--red); }
 .dot.info { background: var(--accent); }

@@ -276,6 +276,23 @@ func fill(s *store.Store, now int64) error {
 		return err
 	}
 
+	// Two problems planned and not attempted: the plan is a state of the
+	// problem, so it is set here rather than through an import.
+	if _, err := s.SetPlan("atcoder", []store.PlanIn{
+		{PID: "abc350_e", Title: "1D Bucket Tool", DiffRaw: "1354", DiffLevel: 4,
+			Contest: &store.ContestIn{RemoteID: "abc350", Title: "AtCoder Beginner Contest 350",
+				StartAt: ptr(at(12, 0)), DurationS: ptr(int64(6000))}},
+	}, at(2, 0)); err != nil {
+		return err
+	}
+	if _, err := s.SetPlan("codeforces", []store.PlanIn{
+		{PID: "1907E", Title: "Good Triples", DiffRaw: "1300", DiffLevel: 3,
+			Contest: &store.ContestIn{RemoteID: "1907", Title: "Codeforces Round 913 (Div. 3)",
+				StartAt: ptr(at(40, 0)), DurationS: ptr(int64(8100))}},
+	}, at(1, 0)); err != nil {
+		return err
+	}
+
 	// The reviews, by the ids the imports gave the problems.
 	ids := map[string]int64{}
 	rows, err := s.Problems(store.Filter{})

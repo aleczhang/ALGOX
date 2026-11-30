@@ -169,6 +169,23 @@ type Problem struct {
 	Tags      []string `json:"tags"`
 }
 
+// Problemset is every problem the site lists, by the id a submission names it
+// with (contestId and index, "1999C"). It is one call, and the only way to
+// learn a problem's name and rating before anyone has submitted it.
+func (c *Client) Problemset(ctx context.Context) (map[string]Problem, error) {
+	var d struct {
+		Problems []Problem `json:"problems"`
+	}
+	if err := c.call(ctx, "problemset.problems", nil, &d); err != nil {
+		return nil, err
+	}
+	out := make(map[string]Problem, len(d.Problems))
+	for _, p := range d.Problems {
+		out[fmt.Sprintf("%d%s", p.ContestID, p.Index)] = p
+	}
+	return out, nil
+}
+
 // Since is where a sync stops reading: it has passed Cursor (the newest
 // submission id already stored) and gone back to At (Overlap before the
 // newest stored submission's time). The zero Since reads everything.

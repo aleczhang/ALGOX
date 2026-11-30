@@ -15,7 +15,8 @@ how the package keeps them.
 | Migrations | `migrations/NNN_*.sql`, run in order up to `PRAGMA user_version`; each runs with its version bump in one transaction. The run holds one `*sql.Conn` with `foreign_keys=OFF`, because a migration that rebuilds a table drops it and the children would cascade away (`PRAGMA foreign_keys` is a no-op inside a transaction, and the pool hands out other connections); each migration runs `PRAGMA foreign_key_check` and refuses to commit a dangling row. Before changing an existing database it is copied to `algox.db.bak-<old version>` (0600) after a WAL checkpoint. A database newer than the binary is refused. | `migrate`, `apply`, `backup` |
 | Start-up | Each open adds the built-in platforms (`INSERT OR IGNORE`) and marks imports left `running` as `failed`. | `start` |
 | Reads | `Platforms`, `Problems(Filter)`, `Problem(id)`, `ProblemID`, `Overview(now)`, `Accounts`, `Imports`, `ParseLink(url)`. JSON names follow the pages' `store.js`. `ParseLink` reads a pasted problem address into its platform and problem id: the built-in platforms' shapes by regexp, else the custom platform whose `base_url` claims it (the longest one first) and the `/p/` or `/problem/` right after that base; no match is `nil`, not an error. | [`read.go`](../../internal/store/read.go), [`link.go`](../../internal/store/link.go) |
-| Status | A problem's review status and whether it waits for a review are worked out by `statusOf`, never stored: the student's own status, else AC (with or without the editorial), else partial (a score above 0), else failed; it waits when it isn't `ac` and has no cause. Status and pending filters therefore run in Go after the query. | `statusOf`, `queryRows` |
+| Status | A problem's review status and whether it waits for a review are worked out by `statusOf`, never stored: planned (in the plan, no submission), else the student's own status, else AC (with or without the editorial), else partial (a score above 0), else failed; it waits when it isn't `ac`, isn't `planned`, and has no cause. Status and pending filters therefore run in Go after the query. | `statusOf`, `queryRows` |
+| Plan | `problem.planned_at` is when the problem was put in the plan, `NULL` for everything else. `SetPlan(platform, items, now)` upserts problems without a submission and sets the mark (adding twice answers `already`, changing nothing); `RemovePlan(id)` clears it, and deletes the row when nothing else points at it (no submission, no review). A planned problem is out of the review queue (`SyncTasks`), out of `Overview`'s total and out of `Stats`. The first submission written clears the mark, so the plan graduates into whatever that submission says. | [`plan.go`](../../internal/store/plan.go), [`migrations/006_plan.sql`](../../internal/store/migrations/006_plan.sql) |
 | Writes by the student | `SaveReview` writes `review` and replaces `review_cause` in one transaction. Nothing else writes those two tables. | [`write.go`](../../internal/store/write.go) |
 | Statistics | `Stats(now)` answers the twelve-week calendar (each day's local start, days after today marked), problems and accepted ones by platform and by level 1–8, submissions by verdict and reviews by cause, ordered as the schema lists them. No table of its own. | [`stats.go`](../../internal/store/stats.go) |
 | Review queue | `review_task` holds one task a problem (due date, interval, answers), `review_log` every answer. `SyncTasks` adds a problem that belongs in the queue (anything not `ac`, or `ac` with a cause) due tomorrow and drops one that no longer does; it runs on open, on a review save and after an import. `Due` lists today's queue, `Grade` applies `Next` and logs it; 60 days means mastered (`due_at = 0`, stays out). Due dates fall at the local start of a day. | [`schedule.go`](../../internal/store/schedule.go), [`review.go`](../../internal/store/review.go), [`migrations/003_review.sql`](../../internal/store/migrations/003_review.sql) |
@@ -57,6 +58,8 @@ how the package keeps them.
   backup from before it stays beside the file. One that leaves a row pointing
   at a row it rebuilt away fails the same way, before the commit.
 - `ErrNotFound` marks a missing problem, run or account; the GUI answers 404.
+  `RemovePlan` on a problem that isn't in the plan answers no error: it is
+  already out.
 
 ## Constraints
 
@@ -82,5 +85,7 @@ how the package keeps them.
 `TestResyncTakesNewVerdictOfSyncedOnly`, `TestNext`, `TestIntervalReachesSixtyAfterSixAnswers`,
 `TestDueAtIsTheStartOfADay`, `TestQueueEntryFollowsTheReview`, `TestGradeWalksTheIntervals`,
 `TestGradeLogsEveryAnswer`, `TestDueOrdersOverdueThenEasier`, `TestOpenSeedsTheQueueForStoredProblems`, `TestStats`,
-`TestHeatmapStartsOnAMonday`, `TestParseLink`.
+`TestHeatmapStartsOnAMonday`, `TestParseLink`, `TestPlannedProblemIsNotWaitingForReview`,
+`TestPlanCountsLeaveWorkNotStartedOut`, `TestPlanGraduatesAtTheFirstSubmission`,
+`TestRemovePlanDeletesWhatWasOnlyPlanned`, `TestSetPlanIsIdempotent`, `TestPlanRefusesWhatItCannotDo`.
 Demo data through the same methods: `go test ./internal/seed`.

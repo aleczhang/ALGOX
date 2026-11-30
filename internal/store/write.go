@@ -355,6 +355,11 @@ func (s *Store) write(r ImportRun, b Batch, now int64) (*ImportResult, error) {
 		}
 		if n, _ := out.RowsAffected(); n > 0 {
 			added++
+			// The problem was only planned; the submission is the plan being
+			// carried out, so the mark goes and the status follows the attempt.
+			if _, err := tx.Exec("UPDATE problem SET planned_at = NULL WHERE id = ?", problem); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		// A platform's verdict can change after the fact (system tests, a

@@ -1,15 +1,18 @@
 package gui
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"algox/internal/catalog"
 	"algox/internal/source/codeforces"
 	"algox/internal/source/luogu"
 	"algox/internal/store"
@@ -345,5 +348,98 @@ func TestLinkRoute(t *testing.T) {
 		if g := got(link); g != want {
 			t.Errorf("%s: %q, want %q", link, g, want)
 		}
+	}
+}
+
+func TestPlanRoutes(t *testing.T) {
+	h := dataHandler(t)
+	// A catalogue of two problems, so nothing here reaches the network.
+	h.Catalog = &catalog.Resolver{
+		Dir: t.TempDir(),
+		Now: func() time.Time { return time.Unix(1000, 0) },
+		Atcoder: func(context.Context) (map[string]catalog.Entry, error) {
+			return map[string]catalog.Entry{
+				"abc350_d": {Title: "New Friends", URL: "https://atcoder.jp/contests/abc350/tasks/abc350_d",
+					DiffRaw: "735", DiffLevel: 3, Contest: &catalog.Contest{RemoteID: "abc350", Title: "ABC 350"}},
+			}, nil
+		},
+		Codeforces: func(context.Context) (map[string]catalog.Entry, error) {
+			return map[string]catalog.Entry{
+				"1999C": {Title: "Showering", URL: "https://codeforces.com/problemset/problem/1999/C", DiffRaw: "800", DiffLevel: 1,
+					Tags: []string{"greedy"}},
+			}, nil
+		},
+	}
+	links := `{"links":["https://atcoder.jp/contests/abc350/tasks/abc350_d","codeforces 1999C","https://example.com/nothing",""]}`
+
+	var prev struct {
+		Items []struct {
+			Platform  string `json:"platform"`
+			PID       string `json:"pid"`
+			Title     string `json:"title"`
+			DiffLevel int    `json:"diff_level"`
+		} `json:"items"`
+		Failed []struct {
+			Line string `json:"line"`
+			Why  string `json:"why"`
+		} `json:"failed"`
+	}
+	if c := call(t, h, "POST", "/api/plan/preview", links, &prev); c != 200 {
+		t.Fatalf("preview: %d", c)
+	}
+	if len(prev.Items) != 2 || len(prev.Failed) != 1 {
+		t.Fatalf("preview: %d items, %d failed", len(prev.Items), len(prev.Failed))
+	}
+	if prev.Items[0].Title != "New Friends" || prev.Items[0].DiffLevel != 3 || prev.Items[1].Title != "Showering" {
+		t.Errorf("preview items: %+v", prev.Items)
+	}
+	// A preview writes nothing.
+	var rows []store.Row
+	if c := call(t, h, "GET", "/api/problems?level=0&level=1&level=2&level=3", "", &rows); c != 200 || len(rows) != 0 {
+		t.Fatalf("preview stored %d problems", len(rows))
+	}
+
+	var add struct {
+		Items []struct {
+			ID    int64  `json:"id"`
+			PID   string `json:"pid"`
+			Title string `json:"title"`
+		} `json:"items"`
+		Added   int `json:"added"`
+		Already int `json:"already"`
+	}
+	if c := call(t, h, "POST", "/api/plan/add", links, &add); c != 200 || add.Added != 2 || add.Already != 0 {
+		t.Fatalf("add: %d %+v", c, add)
+	}
+	// Adding them again is a no-op that says so.
+	if c := call(t, h, "POST", "/api/plan/add", links, &add); c != 200 || add.Added != 0 || add.Already != 2 {
+		t.Fatalf("add again: %d %+v", c, add)
+	}
+
+	// They are in the list as planned, and out of everything else.
+	if c := call(t, h, "GET", "/api/problems?status=planned", "", &rows); c != 200 || len(rows) != 2 {
+		t.Fatalf("planned problems: %d, %d rows", c, len(rows))
+	}
+	if rows[0].Status != store.Planned || rows[0].Pending {
+		t.Errorf("row: %q pending %v", rows[0].Status, rows[0].Pending)
+	}
+	var o store.Overview
+	if c := call(t, h, "GET", "/api/overview", "", &o); c != 200 || o.Planned != 2 || o.Total != 0 || o.PendingCount != 0 {
+		t.Errorf("overview: %d planned %d total %d pending %d", c, o.Planned, o.Total, o.PendingCount)
+	}
+
+	// Taking one back out deletes it: nothing else pointed at it.
+	id := add.Items[0].ID
+	if c := call(t, h, "POST", "/api/plan/"+strconv.FormatInt(id, 10)+"/remove", "{}", nil); c != 200 {
+		t.Fatalf("remove: %d", c)
+	}
+	if c := call(t, h, "GET", "/api/problems/"+strconv.FormatInt(id, 10), "", nil); c != 404 {
+		t.Errorf("the removed problem is still there: %d", c)
+	}
+	if c := call(t, h, "POST", "/api/plan/999/remove", "{}", nil); c != 404 {
+		t.Errorf("removing a problem that isn't there: %d", c)
+	}
+	if c := call(t, h, "POST", "/api/plan/add", `{"links":[]}`, nil); c != 400 {
+		t.Errorf("an empty list: %d, want 400", c)
 	}
 }

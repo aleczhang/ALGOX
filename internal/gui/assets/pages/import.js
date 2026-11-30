@@ -1,8 +1,11 @@
 // Import: platform accounts and their sync, a table pasted from an OJ that
-// has no API, one problem added by hand, and the log of past imports.
+// has no API, problems planned for later, one problem added by hand, and the
+// log of past imports.
 (function () {
   // The paste box keeps its text and columns while the page redraws.
   const paste = { platform: "", newName: "", text: "", cols: ["pid", "title", "verdict", "time"] };
+  // The plan box keeps its text and the last check while the page redraws.
+  const plan = { text: "", checked: null, done: null };
   const FIELDS = [["", "Skip"], ["pid", "Problem id"], ["title", "Title"], ["verdict", "Verdict"], ["time", "Time"]];
 
   // Luogu needs a session cookie to read records, so one is pasted here;
@@ -116,6 +119,54 @@
             App.render();
           }) }, t("Import")))));
       drawPaste();
+
+      // plan: problems to do that have never been submitted, so the row has
+      // nothing but what the platform's own catalogue says about them
+      el.append(h("div", { class: "sec" }, t("Add to the plan")));
+      const planText = h("textarea", { class: "area code", rows: "4", spellcheck: "false",
+        placeholder: t("One problem link per line, or a platform and a problem id") }, plan.text);
+      const planOut = h("div");
+      planText.addEventListener("input", () => { plan.text = planText.value; });
+      const drawPlan = () => {
+        const res = plan.checked;
+        if (!res) { planOut.replaceChildren(); return; }
+        const line = (it, bad) => h("tr", null,
+          h("td", { class: "muted" }, bad ? "—" : (platforms.find(p => p.id === it.platform) || {}).name || it.platform),
+          h("td", { class: "pid" }, it.pid || it.line),
+          h("td", null, bad ? h("span", { class: "note bad" }, t(it.why)) : (it.title || it.pid)),
+          h("td", null, bad ? "" : ui.diff({ diff_level: it.diff_level, diff_raw: it.diff_raw, platform: { id: it.platform } })),
+          h("td", { class: "muted" }, bad ? "" : t(it.note || "")));
+        planOut.replaceChildren(h("div", { class: "card" }, h("table", { class: "tbl" },
+          h("thead", null, h("tr", null, ["Platform", "Problem", "Title", "Difficulty", ""].map(c => h("th", null, t(c))))),
+          h("tbody", null, res.items.map(it => line(it, false)), res.failed.map(it => line(it, true))))));
+        // After adding, the line says what the add did; after a check, what a
+        // add would do.
+        const done = plan.done;
+        planAdded.replaceChildren(done
+          ? [t("{n} added to the plan").replace("{n}", done.added),
+             done.already ? " · " + t("{n} already planned").replace("{n}", done.already) : ""]
+          : [t("{n} to add").replace("{n}", res.items.length),
+             res.failed.length ? " · " + t("{n} cannot be read").replace("{n}", res.failed.length) : ""]);
+      };
+      const planAdded = h("div", { class: "muted" });
+      const planCheck = h("button", { type: "button", class: "btn", onclick: run(async () => {
+        plan.checked = await Store.planPreview(planText.value.split(/\r?\n/));
+        plan.done = null;
+        drawPlan();
+      }) }, t("Check the links"));
+      el.append(h("div", { class: "card rows" },
+        h("div", { class: "row col" }, h("div", { class: "n" }, t("Problems to do")),
+          h("div", { class: "d" }, t("They are listed as planned until a submission arrives, then they are whatever it says.")),
+          planText, planOut),
+        h("div", { class: "row end" }, planAdded, planCheck,
+          h("button", { type: "button", class: "btn primary", onclick: run(async () => {
+            const res = await Store.planAdd(planText.value.split(/\r?\n/));
+            plan.checked = res;
+            plan.done = res;
+            drawPlan();
+            App.toast(t("{n} added to the plan").replace("{n}", res.added) + (res.already ? " · " + t("{n} already planned").replace("{n}", res.already) : ""));
+          }) }, t("Add to the plan")))));
+      if (plan.checked) drawPlan();
 
       // manual: one problem from its link
       el.append(h("div", { class: "sec" }, t("Add by hand")));

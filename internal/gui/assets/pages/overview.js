@@ -14,13 +14,20 @@ App.page({
       h("div", { class: "k" }, t("Due today")), h("div", { class: "v" }, v),
       h("div", { class: "d" }, v ? t("How many are due today") : t("Nothing due today")));
 
+    // The plan is nothing to review and nothing done: it opens the list
+    // filtered to it, the way the queue's card opens the queue.
+    const planStat = h("button", { type: "button", class: "card stat link-stat", onclick: () => App.ui.showPlan() },
+      h("div", { class: "k" }, t("Planned")), h("div", { class: "v" }, o.planned),
+      h("div", { class: "d" }, o.planned ? t("Waiting for you to start") : t("Nothing planned")));
+
     el.append(
       ui.dataNote(),
-      h("div", { class: "cards four" },
+      h("div", { class: "cards five" },
         dueStat(o.dueCount),
         stat("Problems", o.total),
         stat("Accepted", o.accepted),
-        stat("To review", o.pendingCount, "Not accepted, and no cause yet")),
+        stat("To review", o.pendingCount, "Not accepted, and no cause yet"),
+        planStat),
       h("div", { class: "sec" }, t("To review")));
 
     const todo = h("div", { class: "card rows" });

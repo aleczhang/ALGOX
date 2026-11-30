@@ -26,13 +26,13 @@
       return t("{n} d ago").replace("{n}", Math.round(s / 86400));
     },
 
-    statusLabel(v) { return t((Store.STATUSES.find(s => s[0] === v) || [, v])[1]); },
+    statusLabel(v) { return t((Store.FILTER_STATUSES.find(s => s[0] === v) || [, v])[1]); },
     causeLabel(v) { return t((Store.CAUSES.find(s => s[0] === v) || [, v])[1]); },
     level(n) { return t(Store.LEVELS[n] || "Unknown"); },
 
     // status is a problem's status: a dot of its color and its name.
     status(v) {
-      const tone = { ac: "ok", ac_editorial: "info", partial: "warn", failed: "bad" }[v];
+      const tone = { ac: "ok", ac_editorial: "info", partial: "warn", failed: "bad", planned: "" }[v];
       return h("span", { class: "st" }, h("span", { class: "dot " + tone }), ui.statusLabel(v));
     },
 
@@ -65,6 +65,12 @@
     dataNote() {
       const why = App.state && App.state.dataProblem;
       return why ? h("div", { class: "banner" }, h("span", { class: "dot bad" }), t("The data can't be used: {e}").replace("{e}", why)) : "";
+    },
+
+    // showPlan opens the Problems page filtered to the plan.
+    showPlan() {
+      ui.planOnly = true;
+      if (App.view === "problems") App.render(); else App.show("problems");
     },
 
     // openProblem shows a problem's detail on the Problems page.

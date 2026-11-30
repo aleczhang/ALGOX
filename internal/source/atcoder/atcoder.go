@@ -229,6 +229,12 @@ func (c *Client) Load(ctx context.Context) (*Resources, error) {
 	return r, nil
 }
 
+// Problems, Contests and Models are what Load read: every problem's name and
+// contest, every contest, and the difficulty estimates.
+func (r *Resources) Problems() map[string]Problem { return r.problems }
+func (r *Resources) Contests() map[string]Contest { return r.contests }
+func (r *Resources) Models() map[string]Model     { return r.models }
+
 // unfinished says whether a submission is still being judged.
 func unfinished(result string) bool { return result == "" || result == "WJ" }
 

@@ -36,7 +36,7 @@ type DueItem struct {
 // (docs/product/p1.md, 谁进队列).
 func inQueue(f facts) bool {
 	status, _ := statusOf(f)
-	return status != "ac" || f.causes > 0
+	return (status != "ac" && status != Planned) || f.causes > 0
 }
 
 // taskFacts selects what inQueue needs for every problem.
@@ -46,6 +46,7 @@ SELECT p.id,
        EXISTS (SELECT 1 FROM submission s WHERE s.problem_id = p.id AND s.score > 0),
        r.status, COALESCE(r.used_editorial, 0),
        (SELECT count(*) FROM review_cause c WHERE c.problem_id = p.id),
+       p.planned_at,
        t.problem_id IS NOT NULL, COALESCE(t.due_at, 0)
 FROM problem p
 LEFT JOIN review r ON r.problem_id = p.id
@@ -70,7 +71,7 @@ func (s *Store) SyncTasks(now time.Time) (added, removed int, err error) {
 	var entries []entry
 	for rows.Next() {
 		var e entry
-		if err := rows.Scan(&e.id, &e.f.hasAC, &e.f.hasScore, &e.f.stored, &e.f.usedEditorial, &e.f.causes, &e.hasTask, &e.dueAt); err != nil {
+		if err := rows.Scan(&e.id, &e.f.hasAC, &e.f.hasScore, &e.f.stored, &e.f.usedEditorial, &e.f.causes, &e.f.plannedAt, &e.hasTask, &e.dueAt); err != nil {
 			rows.Close()
 			return 0, 0, err
 		}

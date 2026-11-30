@@ -13,6 +13,7 @@
     render(el) {
       if (App.ui.opening != null) { open = App.ui.opening; App.ui.opening = null; }
       if (App.ui.pendingOnly) { Object.assign(filter, { q: "", platform: "", status: "", pending: true, levels: [] }); App.ui.pendingOnly = false; open = null; }
+      if (App.ui.planOnly) { Object.assign(filter, { q: "", platform: "", status: "planned", pending: false, levels: [] }); App.ui.planOnly = false; open = null; }
       if (open != null) detail(el, open); else list(el);
     },
   });
@@ -28,16 +29,17 @@
     search.addEventListener("input", () => { filter.q = search.value; clearTimeout(wait); wait = setTimeout(draw, 150); });
 
     // bar is three lines of filters rather than one long row that wraps where
-    // it likes: the text search with the review chip, then the two switches
-    // that carry a word each, then the eight levels, which need a line of their
-    // own to keep their names and numbers readable at the window's narrowest.
+    // it likes: what and where (the search, the platform), how far it got (the
+    // status and the review switch), then the eight levels, which need a line
+    // of their own to keep their names and numbers readable at the window's
+    // narrowest. The pairs are chosen so each line fits at 1120px.
     const bar = () => [
       h("div", { class: "toolbar" },
         search,
-        h("button", { type: "button", class: "chip" + (filter.pending ? " on" : ""), "aria-pressed": String(filter.pending), onclick: () => { filter.pending = !filter.pending; redraw(); } }, t("To review only"))),
+        App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); })),
       h("div", { class: "toolbar" },
-        App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); }),
-        App.seg([["", "All"], ...Store.STATUSES], filter.status, v => { filter.status = v; redraw(); })),
+        App.seg([["", "All"], ...Store.FILTER_STATUSES], filter.status, v => { filter.status = v; redraw(); }),
+        h("button", { type: "button", class: "chip" + (filter.pending ? " on" : ""), "aria-pressed": String(filter.pending), onclick: () => { filter.pending = !filter.pending; redraw(); } }, t("To review only"))),
       h("div", { class: "toolbar" },
         h("div", { class: "muted" }, t("Difficulty")),
         ui.chips(Store.LEVELS.map((name, n) => [n, name, n ? String(n) : ""]), filter.levels, draw)),
@@ -50,6 +52,12 @@
       const mine = ++seq;
       const rows = await Store.problems(filter);
       if (mine !== seq) return;
+      // Planned problems have no submission to be newest by, and the point of
+      // the list is "what can I do next": easiest first. Every other status
+      // keeps the newest attempt first, as the route answers it.
+      if (filter.status === "planned") {
+        rows.sort((a, b) => (a.diff_level || 99) - (b.diff_level || 99) || a.pid.localeCompare(b.pid));
+      }
       if (!rows.length) { body.replaceChildren(h("div", { class: "card" }, h("div", { class: "note" }, t("No problem matches.")))); return; }
       // The title column has no width: it takes what the others leave.
       const widths = [104, 0, 128, 148, 92, 132, 96];
@@ -58,7 +66,7 @@
         h("thead", null, h("tr", null, ["Platform", "Problem", "Difficulty", "Status", "Submissions", "Last submitted", "Reviewed"].map(c => h("th", null, t(c))))),
         h("tbody", null, rows.map(r => h("tr", { class: "click", tabindex: "0", onclick: () => App.ui.openProblem(r.id), onkeydown: e => e.key === "Enter" && App.ui.openProblem(r.id) },
           h("td", { class: "muted" }, r.platform.name),
-          h("td", null, h("div", { class: "pt" }, h("span", { class: "pid" }, r.pid), " ", r.title),
+          h("td", null, h("div", { class: "pt" }, h("span", { class: "pid" }, r.pid), r.title === r.pid ? "" : " " + r.title),
             r.tags.length ? h("div", { class: "tags" }, r.tags.slice(0, 3).join(" · ")) : ""),
           h("td", null, ui.diff(r)),
           h("td", null, ui.status(r.status)),
@@ -78,6 +86,33 @@
     try { p = await Store.problem(id); } catch (e) { open = null; App.toast(e.message); App.render(); return; }
     document.getElementById("crumb").replaceChildren(
       h("button", { type: "button", class: "up", onclick: back }, t("Problems")), h("span", { class: "up" }, " / "), h("span", null, p.pid));
+
+    // A planned problem has nothing to review: no attempt, no cause, no notes.
+    // The page is the problem, the way out of the plan, and the link to it.
+    if (p.status === "planned") {
+      el.append(
+        ui.dataNote(),
+        h("div", { class: "head" },
+          h("button", { type: "button", class: "btn", onclick: back }, "‹ ", t("Back")),
+          h("div", { class: "grow" }),
+          p.url ? App.link(p.url, t("Open on {p}").replace("{p}", p.platform.name), "btn") : "",
+          h("button", { type: "button", class: "btn", onclick: async () => {
+            try {
+              await Store.planRemove(id);
+              App.toast(t("Removed from the plan"));
+              open = null;
+              App.render();
+            } catch (e) { App.toast(e.message); }
+          } }, t("Remove from the plan"))),
+        h("h1", null, h("span", { class: "pid" }, p.pid), p.title === p.pid ? "" : " " + p.title),
+        h("div", { class: "meta" },
+          kv("Platform", p.platform.name),
+          kv("Difficulty", ui.diff(p)),
+          p.contest ? kv("Contest", p.contest.title) : "",
+          p.tags.length ? kv("Tags", p.tags.join(" · ")) : ""),
+        h("div", { class: "card" }, h("div", { class: "note" }, t("Planned, and not attempted yet: it becomes a problem to review the moment a submission arrives."))));
+      return;
+    }
 
     const rv = { ...p.review, causes: p.review.causes.slice() };
     const row = (n, d, right) => h("div", { class: "row" },
