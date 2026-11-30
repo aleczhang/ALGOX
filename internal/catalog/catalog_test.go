@@ -178,3 +178,29 @@ func TestAtcoderResourcesComeFromTheKeptCopyOrAFreshRead(t *testing.T) {
 		t.Errorf("an unknown id: %v", err)
 	}
 }
+
+func TestAKeptCopyFromBeforeTheTitleFixIsRepairedOnTheWayOut(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Unix(1000000, 0)
+	// A copy on disk written before titles lost their contest index.
+	old := map[string]Entry{"abc301_e": {Title: "H. Pac-Takahashi "}}
+	b, err := json.Marshal(kept{Fetched: now.Unix(), Entries: old})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "catalog-atcoder.json"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := &Resolver{Dir: dir, Now: func() time.Time { return now },
+		Atcoder: func(context.Context) (map[string]Entry, error) {
+			t.Error("fetched a copy that was still fresh")
+			return nil, errors.New("no")
+		}}
+	e, found, err := r.Lookup(context.Background(), "atcoder", "abc301_e")
+	if err != nil || !found {
+		t.Fatalf("%v %v", found, err)
+	}
+	if e.Title != "Pac-Takahashi" {
+		t.Errorf("title %q: a stale copy would write its index back on a refresh", e.Title)
+	}
+}

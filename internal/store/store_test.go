@@ -264,3 +264,54 @@ func TestCursorOnlyMovesForward(t *testing.T) {
 		t.Errorf("cursor %q, want 60", got)
 	}
 }
+
+func TestMigrationClearsTheIndexAtCoderTitlesCarried(t *testing.T) {
+	s, path := open(t)
+	for _, q := range []string{
+		// What a sync stored before the fix: the entry's contest index in front.
+		`INSERT INTO problem (platform_id, pid, title) VALUES ('atcoder', 'abc301_e', 'H. Pac-Takahashi')`,
+		`INSERT INTO problem (platform_id, pid, title) VALUES ('atcoder', 'abc301_b', 'C.  Fill the Gaps ')`,
+		`INSERT INTO problem (platform_id, pid, title) VALUES ('atcoder', 'abc350_d', 'New Friends')`,
+		// Not an index: a title that begins with its own sentence.
+		`INSERT INTO problem (platform_id, pid, title) VALUES ('atcoder', 'abc999_z', '1.02. A Practice Problem')`,
+		// Another platform is left alone.
+		`INSERT INTO problem (platform_id, pid, title) VALUES ('codeforces', '4A', 'A. Watermelon')`,
+	} {
+		exec(t, s, q)
+	}
+	// Back to the version before the migration, as an upgraded database is.
+	exec(t, s, "PRAGMA user_version = 7")
+	s.Close()
+
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	titles := map[string]string{}
+	for _, q := range []string{"abc301_e", "abc301_b", "abc350_d", "abc999_z"} {
+		var title string
+		if err := s2.db.QueryRow("SELECT title FROM problem WHERE pid = ?", q).Scan(&title); err != nil {
+			t.Fatal(err)
+		}
+		titles[q] = title
+	}
+	cf := ""
+	if err := s2.db.QueryRow("SELECT title FROM problem WHERE pid = '4A'").Scan(&cf); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"abc301_e": "Pac-Takahashi",
+		"abc301_b": "Fill the Gaps",
+		"abc350_d": "New Friends",
+		"abc999_z": "1.02. A Practice Problem",
+	}
+	for pid, w := range want {
+		if titles[pid] != w {
+			t.Errorf("%s is %q, want %q", pid, titles[pid], w)
+		}
+	}
+	if cf != "A. Watermelon" {
+		t.Errorf("a Codeforces title changed to %q", cf)
+	}
+}

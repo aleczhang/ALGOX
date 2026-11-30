@@ -10,6 +10,19 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-11-30: a catalogue's `title` was the entry's heading, not the title
+AtCoder problems showed "H. Pac-Takahashi" for abc301_e (reported from a real
+sync). `problems.json` has both `title` and `name`: `title` is
+`<index>. <name>` for the contest the entry is filed under, and a problem reused
+by AtCoder Daily Training is filed under that practice contest — where abc301_e
+is its H. The sync stored `title`, so 681 of the 686 AtCoder problems in a real
+database carried a letter that was not the problem's. Fixed by reading `name`
+(`atcoder.problemTitle`), with migration 008 for what was already stored and the
+same rule on the kept catalogue copy, so a refresh can't write one back.
+Rule: when a third-party file offers two fields that both look like the thing,
+compare them against a known row before choosing — here one `curl | python`
+showed `title == problem_index + ". " + name` for all 10,040 entries.
+
 ## 2026-11-30: 待复盘 and the review queue are two different sets
 Writing the test for "take one problem out of the review work" I assumed a
 problem with a cause was in 待复盘. It is the other way round: a cause takes a

@@ -118,6 +118,15 @@ func (r *Resolver) whole(ctx context.Context, platform string, force bool) (map[
 	r.mu.Unlock()
 	path := filepath.Join(r.Dir, "catalog-"+platform+".json")
 	kept, age, err := read(path)
+	if err == nil && platform == "atcoder" {
+		// A copy kept before titles lost their contest index still says
+		// "H. Pac-Takahashi": repair it on the way out, so a refresh never
+		// writes one back.
+		for id, e := range kept {
+			e.Title = atcoder.PlainTitle(e.Title)
+			kept[id] = e
+		}
+	}
 	now := r.now()
 	if err == nil && now.Sub(age) < TTL && !force {
 		r.hold(platform, kept)

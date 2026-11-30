@@ -252,3 +252,42 @@ func TestSyncReadsThroughTheLoaderItIsGiven(t *testing.T) {
 		t.Errorf("a failing loader: %v", err)
 	}
 }
+
+func TestTitlesLoseTheIndexInFrontOfThem(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		// A practice contest's own letter, which is not the problem's.
+		{"H. Pac-Takahashi ", "Pac-Takahashi"},
+		{"Ex. Difference of Distance", "Difference of Distance"},
+		{"C.  Fill the Gaps", "Fill the Gaps"},
+		{"A2. Something", "Something"},
+		// Nothing to take off.
+		{"New Friends", "New Friends"},
+		{"1.02. A Practice Problem", "1.02. A Practice Problem"},
+		{"A.", "A."},
+		{"", ""},
+	} {
+		if got := PlainTitle(c.in); got != c.want {
+			t.Errorf("PlainTitle(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestLoadReadsTheProblemsOwnTitle(t *testing.T) {
+	f, c, _, _ := setup(t)
+	f.problems = []Problem{
+		// What problems.json really says: the name is the title, and the title
+		// carries the index of the contest this entry is filed under.
+		{ID: "abc301_e", Contest: "adt_all_20261013_2", Name: "Pac-Takahashi ", Title: "H. Pac-Takahashi "},
+		// A file with no name: the title, less its index.
+		{ID: "abc301_b", Contest: "abc301", Title: "B. Fill the Gaps"},
+	}
+	res, err := c.Load(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"abc301_e": "Pac-Takahashi", "abc301_b": "Fill the Gaps"} {
+		if got := res.Problems()[id].Title; got != want {
+			t.Errorf("%s is %q, want %q", id, got, want)
+		}
+	}
+}

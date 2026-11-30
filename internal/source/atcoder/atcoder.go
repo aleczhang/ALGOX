@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -158,9 +159,15 @@ type Submission struct {
 }
 
 // Problem is one entry of problems.json.
+// Problem is one entry of problems.json. That file groups a problem under the
+// contest the entry is for, which can be a practice contest that reused it (AtCoder
+// Daily Training lists abc301_e as its H), and its title begins with that
+// contest's index — "H. Pac-Takahashi". Name is the problem's own title, so it
+// is the one ALGOX stores; Title is only a fallback for a file that has none.
 type Problem struct {
 	ID      string `json:"id"`
 	Contest string `json:"contest_id"`
+	Name    string `json:"name"`
 	Title   string `json:"title"`
 }
 
@@ -221,12 +228,46 @@ func (c *Client) Load(ctx context.Context) (*Resources, error) {
 	}
 	r.problems = map[string]Problem{}
 	for _, x := range problems {
+		x.Title = problemTitle(x)
 		r.problems[x.ID] = x
 	}
 	if err := c.call(ctx, c.Data+"/resources/problem-models.json", &r.models); err != nil {
 		return nil, err
 	}
 	return r, nil
+}
+
+// problemTitle is a problem's own title: problems.json's name, which has no
+// index in front of it, else the title with its "<index>. " prefix taken off.
+func problemTitle(p Problem) string {
+	if n := strings.TrimSpace(p.Name); n != "" {
+		return n
+	}
+	return PlainTitle(p.Title)
+}
+
+// PlainTitle takes a "<index>. " prefix off a title — problems.json's own
+// titles begin with the index of the contest the entry is for, which for a
+// problem reused by a practice contest is that contest's letter
+// ("H. Pac-Takahashi" for abc301_e). Stray spaces go too. A title without such
+// a prefix comes back unchanged.
+func PlainTitle(title string) string {
+	t := strings.TrimSpace(title)
+	if i := strings.Index(t, ". "); i > 0 && i <= 5 && isIndex(t[:i]) {
+		return strings.TrimSpace(t[i+2:])
+	}
+	return t
+}
+
+// isIndex says whether s looks like a problem index — "A", "Ex", "A2" — rather
+// than the start of a title.
+func isIndex(s string) bool {
+	for _, r := range s {
+		if !(r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return s != ""
 }
 
 // NewResources is the three maps Load reads, for a caller whose catalogue came
