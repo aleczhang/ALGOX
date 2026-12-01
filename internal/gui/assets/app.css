@@ -251,6 +251,13 @@ body.mac.window .top { height: 50px; padding-top: 2px; }
    more. At the window's narrowest it wraps to two lines, which is the point:
    without this the browser hands the title an even share and it wraps to five. */
 .tbl.wide { table-layout: fixed; }
+/* The columns have fixed widths, so when the card is narrower than they need
+   the title column is squeezed to nothing and each word breaks a character at a
+   time. It stops at a width that still leaves the title readable, and the card
+   scrolls sideways instead: the window can't be dragged this small (its minimum
+   is 1120), but a browser window can. */
+.tbl.wide { min-width: 820px; }
+.card.scroll-x { overflow-x: auto; }
 .tbl.wide td { overflow-wrap: anywhere; }
 /* the only label that can outgrow its column is the status; wrap it there */
 .tbl.wide .st { white-space: normal; }

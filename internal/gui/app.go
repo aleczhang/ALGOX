@@ -6,6 +6,17 @@ import (
 	"os"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+)
+
+// The window's sizes. The page is laid out for a desktop window and nothing
+// narrower: every page is checked at the minimum, and the default opens at a
+// size that shows the problem list without a line of it wrapping.
+const (
+	WindowWidth     = 1360
+	WindowHeight    = 860
+	WindowMinWidth  = 1120
+	WindowMinHeight = 700
 )
 
 // HasGUI is false in a `-tags nogui` build.
@@ -39,19 +50,24 @@ func Run(version string) error {
 	window.OpenURL = app.Browser.OpenURL
 	page.Start()
 
-	// The page is laid out for a desktop window and nothing narrower: every
-	// page is checked at MinWidth, and the default opens at a size that shows
-	// the problem list without a line of it wrapping. Below MinWidth the
-	// window can't be dragged, so a layout that breaks there can't be reached.
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	// Below WindowMinWidth the window can't be dragged, so a layout that breaks
+	// there can't be reached.
+	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "ALGOX",
-		Width:            1360,
-		Height:           860,
-		MinWidth:         1120,
-		MinHeight:        700,
+		Width:            WindowWidth,
+		Height:           WindowHeight,
+		MinWidth:         WindowMinWidth,
+		MinHeight:        WindowMinHeight,
 		Mac:              macWindow(),
 		BackgroundColour: application.NewRGB(244, 244, 246),
 		URL:              "/",
+	})
+	// macOS restyles the window after it is created — the hidden title bar is
+	// a change to its style mask — and a restyle can drop the minimum those
+	// options set, leaving a window that drags smaller than any page is laid
+	// out for. So the minimum is set again once the window is on screen.
+	w.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) {
+		w.SetMinSize(WindowMinWidth, WindowMinHeight)
 	})
 	return app.Run()
 }

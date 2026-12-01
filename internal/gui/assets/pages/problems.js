@@ -72,7 +72,7 @@
       if (!rows.length) { body.replaceChildren(h("div", { class: "card" }, h("div", { class: "note" }, t("No problem matches.")))); return; }
       // The title column has no width: it takes what the others leave.
       const widths = [104, 0, 128, 148, 92, 132, 96];
-      body.replaceChildren(h("div", { class: "card" }, h("table", { class: "tbl wide" },
+      body.replaceChildren(h("div", { class: "card scroll-x" }, h("table", { class: "tbl wide" },
         h("colgroup", null, widths.map(w => h("col", w ? { style: "width:" + w + "px" } : null))),
         h("thead", null, h("tr", null, ["Platform", "Problem", "Difficulty", "Status", "Submissions", "Last submitted", "Reviewed"].map(c => h("th", null, t(c))))),
         h("tbody", null, rows.map(r => h("tr", { class: "click", tabindex: "0", onclick: () => App.ui.openProblem(r.id), onkeydown: e => e.key === "Enter" && App.ui.openProblem(r.id) },
