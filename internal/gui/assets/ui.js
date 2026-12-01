@@ -62,39 +62,6 @@
     // title, or its id standing in for one. A refresh is what fills it in.
     gap(r) { return !r.title || r.title === r.pid; },
 
-    // menu is a filter that opens a small panel of choices behind a summary
-    // button. <details> brings the open state and the keyboard behaviour;
-    // closing on a click elsewhere and on Escape is ours, since <details> does
-    // neither. `multi` keeps the panel open while picking, because a set of
-    // difficulties is chosen one at a time.
-    //   summary() -> text on the button, recomputed after every pick
-    //   options() -> [{value, label, on, dot}] (dot is a level's colour class)
-    menu(summary, options, onpick, multi) {
-      const det = h("details", { class: "menu" });
-      const panel = h("div", { class: "menu-panel", role: "menu" });
-      const btn = h("summary", { class: "menu-btn" });
-      const draw = () => {
-        btn.replaceChildren(summary(), h("span", { class: "menu-arrow", html: "&#9662;" }));
-        panel.replaceChildren(...options().map(o => h("button", {
-          type: "button", class: "menu-i" + (o.on ? " on" : ""),
-          role: multi ? "menuitemcheckbox" : "menuitemradio", "aria-checked": String(!!o.on),
-          onclick: () => { onpick(o.value); draw(); if (!multi) det.open = false; },
-        }, o.dot ? h("span", { class: "dot " + o.dot }) : "", h("span", { class: "grow" }, o.label),
-          h("span", { class: "tick" }, o.on ? "✓" : ""))));
-      };
-      det.append(btn, panel);
-      // <details> stays open until its summary is clicked again, so a click
-      // outside it and Escape close it here.
-      const away = e => { if (!det.contains(e.target)) det.open = false; };
-      det.addEventListener("toggle", () => {
-        if (det.open) document.addEventListener("pointerdown", away);
-        else document.removeEventListener("pointerdown", away);
-      });
-      det.addEventListener("keydown", e => { if (e.key === "Escape") det.open = false; });
-      draw();
-      return det;
-    },
-
     // chips is a row of toggles; picked is an array changed in place. An
     // option is [value, label], or [value, label, num] to show a number first
     // (a level's 1-8), because the names alone are long and easy to confuse;

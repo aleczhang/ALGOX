@@ -30,33 +30,35 @@
     let wait;
     search.addEventListener("input", () => { filter.q = search.value; clearTimeout(wait); wait = setTimeout(draw, 150); });
 
-    // bar is three lines: what and where (the search, the platform), how far it
-    // got (one status control, which also carries 待复盘 / 计划中 / 已跳过), and
-    // the two range filters as menus. The nine difficulty names and the four
-    // submission counts would take two more lines as chips, and leave the table
-    // six rows at the window's smallest; a menu keeps its button one word wide
-    // and says how much is on.
+    // bar is three packed lines rather than one control a line: the small
+    // filters (search, platform, submissions) share the first, the status — the
+    // longest control, eight options — has the second to itself with the count
+    // and the way back out at its right end, and the nine difficulty names fill
+    // the third. Each line is laid out to end near the page's right edge at the
+    // window's smallest width, where 860px is all there is.
+    // The count lives in the bar's second line, so it is written once and
+    // updated by each draw: it stays visible while the list scrolls.
+    const countEl = h("span", { class: "num muted" }, "");
+    const anyFilter = () => !!(filter.q || filter.platform || filter.status || filter.min_attempts || filter.levels.length);
+    const clear = () => {
+      Object.assign(filter, { q: "", platform: "", status: "", min_attempts: 0, levels: [] });
+      search.value = "";
+    };
     const bar = () => [
       h("div", { class: "toolbar" },
         search,
-        App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); })),
+        App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); }),
+        h("div", { class: "muted group" }, t("Submissions")),
+        App.seg([["", "All"], ["2", "≥2 times"], ["3", "≥3 times"], ["5", "≥5 times"]],
+          filter.min_attempts ? String(filter.min_attempts) : "", v => { filter.min_attempts = Number(v) || 0; redraw(); })),
       h("div", { class: "toolbar" },
-        App.seg([["", "All"], ...Store.FILTER_STATUSES], filter.status, v => { filter.status = v; redraw(); })),
+        App.seg([["", "All"], ...Store.FILTER_STATUSES], filter.status, v => { filter.status = v; redraw(); }),
+        h("div", { class: "grow" }),
+        countEl,
+        anyFilter() ? h("button", { type: "button", class: "btn", onclick: () => { clear(); redraw(); } }, t("Clear filters")) : ""),
       h("div", { class: "toolbar" },
-        ui.menu(
-          () => filter.levels.length
-            ? t("Difficulty: {n}").replace("{n}", filter.levels.length)
-            : t("Difficulty: all"),
-          () => Store.LEVELS.map((name, n) => ({ value: n, label: ui.level(n), on: filter.levels.includes(n), dot: ui.lv(n) })),
-          v => {
-            const i = filter.levels.indexOf(v);
-            if (i >= 0) filter.levels.splice(i, 1); else filter.levels.push(v);
-            draw();
-          }, true),
-        ui.menu(
-          () => filter.min_attempts ? t("Submissions: ≥{n}").replace("{n}", filter.min_attempts) : t("Submissions: all"),
-          () => [0, 2, 3, 5].map(n => ({ value: n, label: n ? t("≥{n} times").replace("{n}", n) : t("Any count"), on: filter.min_attempts === n })),
-          v => { filter.min_attempts = v; draw(); }, false)),
+        h("div", { class: "muted group" }, t("Difficulty")),
+        ui.chips(Store.LEVELS.map((name, n) => [n, name, "", n]), filter.levels, draw)),
     ];
     const top = h("div");
     const redraw = () => { top.replaceChildren(...bar()); draw(); };
@@ -72,6 +74,7 @@
       if (filter.status === "planned") {
         rows.sort((a, b) => (a.diff_level || 99) - (b.diff_level || 99) || a.pid.localeCompare(b.pid));
       }
+      countEl.textContent = t("{n} problems").replace("{n}", rows.length);
       if (!rows.length) { body.replaceChildren(h("div", { class: "card" }, h("div", { class: "note" }, t("No problem matches.")))); return; }
       // The title column has no width: it takes what the others leave.
       const widths = [104, 0, 128, 148, 92, 132, 96];
@@ -88,8 +91,7 @@
           h("td", { class: "muted num" }, ui.date(r.last_at)),
           h("td", null, r.skip ? h("span", { class: "muted" }, t("Skipped"))
             : r.pending ? h("span", { class: "st" }, h("span", { class: "dot warn" }), t("To review"))
-              : r.reviewed ? t("Yes") : h("span", { class: "muted" }, "—"))))))),
-        h("div", { class: "foot" }, t("{n} problems").replace("{n}", rows.length)));
+              : r.reviewed ? t("Yes") : h("span", { class: "muted" }, "—"))))))));
     }
 
     el.append(ui.dataNote(), top, body);

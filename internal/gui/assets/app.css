@@ -234,23 +234,6 @@ body.mac.window .top { height: 50px; padding-top: 2px; }
 .field.search { width: 220px; }
 .field.wide { width: 160px; }
 .field.full { width: 100%; }
-/* a filter that opens a panel of choices: the button keeps its one-word width
-   however many difficulties are on, and says how many */
-.menu { position: relative; }
-.menu-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
-  border-radius: 8px; background: var(--pill); font-size: 12.5px; color: var(--fg-2); list-style: none; }
-.menu-btn::-webkit-details-marker { display: none; }
-.menu-btn:hover { background: var(--pill-hover); }
-.menu[open] .menu-btn { background: var(--seg-track); }
-.menu-arrow { color: var(--muted); font-size: 9px; }
-.menu-panel { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 200px;
-  padding: 5px; border-radius: 10px; background: var(--card); box-shadow: var(--shadow); }
-.menu-i { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 8px;
-  border-radius: 7px; font-size: 12.5px; color: var(--fg-2); text-align: left; white-space: nowrap; }
-.menu-i:hover { background: var(--pill); }
-.menu-i.on { color: var(--fg); }
-.menu-i .grow { flex: 1; }
-.menu-i .tick { width: 12px; color: var(--accent); font-size: 11px; text-align: right; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: var(--pill); font-size: 12.5px; color: var(--ctl-fg); }
 .chip:hover { background: var(--pill-hover); }
@@ -282,6 +265,8 @@ body.mac.window .top { height: 50px; padding-top: 2px; }
 .foot { padding: 8px 4px; font-size: 12px; color: var(--muted); }
 .head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
 .head .grow { flex: 1; }
+/* pushes what follows to the right end of a toolbar row */
+.toolbar .grow { flex: 1; }
 a.btn { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 .crumb button.up:hover { color: var(--fg); }
 .meta { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 10px 0 4px; }

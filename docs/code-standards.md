@@ -36,7 +36,8 @@
   in `index.html`.
 - Every string the user sees goes through `t()`, with its Chinese in
   `i18n.js`. The English text is the key.
-- Use no native `<select>`. Use `App.seg()` or the app's own menu.
+- Use no native `<select>`. A few exclusive choices are `App.seg()`, a set is
+  `ui.chips()`.
 - Colors come from the CSS variables in `app.css`, so both themes work.
   Don't use colored left-border stripes; mark state with a dot.
 - A route that only the desktop window may use (`/api/web-page`) is
