@@ -49,6 +49,7 @@
       if (f.status) q.set("status", f.status);
       if (f.pending) q.set("pending", "1");
       if (f.skipped) q.set("skipped", "1");
+      if (f.min_attempts > 1) q.set("min_attempts", f.min_attempts);
       for (const l of f.levels || []) q.append("level", l);
       return api("/api/problems?" + q);
     },

@@ -95,6 +95,10 @@ func TestProblemsFilterAndOrder(t *testing.T) {
 		{Filter{Levels: []int{0, 1}}, []int64{2, 1, 3}},
 		{Filter{Levels: []int{2, 3}}, []int64{}},
 		{Filter{Levels: []int{1}, Platform: "atcoder"}, []int64{}}, // with the other filters
+		// Submissions: 1 has two (a WA then an AC), 2 has one, 3 has none.
+		{Filter{MinAttempts: 2}, []int64{1}},
+		{Filter{MinAttempts: 1}, []int64{2, 1}},
+		{Filter{MinAttempts: 3}, []int64{}},
 	}
 	for _, c := range cases {
 		rs, err := s.Problems(c.f)

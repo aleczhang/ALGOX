@@ -668,3 +668,52 @@ func TestSkipRouteTakesAProblemOutOfTheReviewWork(t *testing.T) {
 		}
 	}
 }
+
+func TestProblemsRouteFiltersBySubmissionCount(t *testing.T) {
+	h := dataHandler(t)
+	s := h.Data.Store
+	// One problem with a single submission, one that took three.
+	for i, verdicts := range [][]string{{"AC"}, {"WA", "WA", "AC"}} {
+		pid := []string{"P1000", "P1001"}[i]
+		run, err := s.BeginImport("manual", "luogu", nil, int64(i+1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		batch := store.Batch{Problems: []store.ProblemIn{{PID: pid, Title: pid, DiffLevel: 3}}}
+		for j, v := range verdicts {
+			batch.Submissions = append(batch.Submissions, store.SubmissionIn{
+				PID: pid, SubmittedAt: int64(100 + 10*i + j), Verdict: v, Source: "manual"})
+		}
+		if _, err := s.FinishImport(run, batch, int64(i+2)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := func(query string) []store.Row {
+		t.Helper()
+		var rows []store.Row
+		if code := call(t, h, "GET", "/api/problems"+query, "", &rows); code != 200 {
+			t.Fatalf("%s: %d", query, code)
+		}
+		return rows
+	}
+	if got := list(""); len(got) != 2 {
+		t.Fatalf("%d problems with no filter", len(got))
+	}
+	if got := list("?min_attempts=2"); len(got) != 1 || got[0].PID != "P1001" {
+		t.Errorf("≥2: %v", got)
+	}
+	// It combines with the other filters, and a value it can't mean is refused:
+	// a single submission is the whole list, so 1 is not a filter.
+	if got := list("?min_attempts=2&status=failed"); len(got) != 0 {
+		t.Errorf("≥2 and failed: %v", got)
+	}
+	if code := call(t, h, "GET", "/api/problems?min_attempts=1", "", nil); code != 400 {
+		t.Errorf("min_attempts=1: %d, want 400", code)
+	}
+	if code := call(t, h, "GET", "/api/problems?min_attempts=0", "", nil); code != 400 {
+		t.Errorf("min_attempts=0: %d, want 400", code)
+	}
+	if code := call(t, h, "GET", "/api/problems?min_attempts=abc", "", nil); code != 400 {
+		t.Errorf("min_attempts=abc: %d, want 400", code)
+	}
+}

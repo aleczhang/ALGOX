@@ -95,6 +95,9 @@ type Filter struct {
 	Pending  bool   `json:"pending"` // only problems waiting for a review
 	Skipped  bool   `json:"skipped"` // only problems taken out of it by hand
 	Levels   []int  `json:"levels"`  // any of these diff_levels (0 is unknown)
+	// MinAttempts keeps the problems with at least this many submissions: the
+	// list's own count, so a problem passed on the fifth try can be found.
+	MinAttempts int `json:"min_attempts"`
 }
 
 // ErrNotFound is returned for an id that isn't there.
@@ -298,6 +301,11 @@ func (s *Store) Problems(f Filter) ([]Row, error) {
 			args = append(args, l)
 		}
 		conds = append(conds, "p.diff_level IN ("+strings.Join(ph, ", ")+")")
+	}
+	if f.MinAttempts > 0 {
+		// The count is a column of its own in the list, so it filters here.
+		conds = append(conds, `(SELECT count(*) FROM submission s WHERE s.problem_id = p.id) >= ?`)
+		args = append(args, f.MinAttempts)
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		// SQLite's lower() and LIKE fold ASCII only; Chinese has no case.

@@ -163,8 +163,27 @@ func problems(s *store.Store, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	least, err := minAttempts(q.Get("min_attempts"))
+	if err != nil {
+		return nil, err
+	}
 	return s.Problems(store.Filter{Q: q.Get("q"), Platform: q.Get("platform"), Status: q.Get("status"),
-		Pending: q.Get("pending") == "1", Skipped: q.Get("skipped") == "1", Levels: levels})
+		Pending: q.Get("pending") == "1", Skipped: q.Get("skipped") == "1", Levels: levels,
+		MinAttempts: least})
+}
+
+// minAttempts reads min_attempts: the smallest number of submissions to keep.
+// Empty is every count; anything else is 2 to 99, since a single submission is
+// the whole list.
+func minAttempts(v string) (int, error) {
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 2 || n > 99 {
+		return 0, badRequest{fmt.Errorf("bad min_attempts %q: 2 to 99", v)}
+	}
+	return n, nil
 }
 
 // levels reads the repeated level= parameter into the levels to keep: the

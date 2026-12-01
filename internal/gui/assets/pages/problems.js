@@ -2,7 +2,7 @@
 // submissions and the student's review. The detail opens in place of the
 // list (App.ui.openProblem) and goes back to it with the filters kept.
 (function () {
-  const filter = { q: "", platform: "", status: "", pending: false, skipped: false, levels: [] };
+  const filter = { q: "", platform: "", status: "", pending: false, skipped: false, min_attempts: 0, levels: [] };
   let open = null;
 
   App.page({
@@ -12,8 +12,8 @@
     icon: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5 6h6M5 8.5h6M5 11h3.5"/>',
     render(el) {
       if (App.ui.opening != null) { open = App.ui.opening; App.ui.opening = null; }
-      if (App.ui.pendingOnly) { Object.assign(filter, { q: "", platform: "", status: "", pending: true, skipped: false, levels: [] }); App.ui.pendingOnly = false; open = null; }
-      if (App.ui.planOnly) { Object.assign(filter, { q: "", platform: "", status: "planned", pending: false, skipped: false, levels: [] }); App.ui.planOnly = false; open = null; }
+      if (App.ui.pendingOnly) { Object.assign(filter, { q: "", platform: "", status: "", pending: true, skipped: false, min_attempts: 0, levels: [] }); App.ui.pendingOnly = false; open = null; }
+      if (App.ui.planOnly) { Object.assign(filter, { q: "", platform: "", status: "planned", pending: false, skipped: false, min_attempts: 0, levels: [] }); App.ui.planOnly = false; open = null; }
       if (open != null) detail(el, open); else list(el);
     },
   });
@@ -28,11 +28,12 @@
     let wait;
     search.addEventListener("input", () => { filter.q = search.value; clearTimeout(wait); wait = setTimeout(draw, 150); });
 
-    // bar is three lines of filters rather than one long row that wraps where
-    // it likes: what and where (the search, the platform), how far it got (the
-    // status and the review switch), then the eight levels, which need a line
-    // of their own to keep their names and numbers readable at the window's
-    // narrowest. The pairs are chosen so each line fits at 1120px.
+    // bar is lines of filters rather than one long row that wraps where it
+    // likes: what and where (the search, the platform), how far it got (the
+    // status and the two review switches), the eight levels, which need a line
+    // of their own to keep their names readable at the window's narrowest, and
+    // how many submissions it took — the list's own count, so the filter and
+    // the column can't disagree. Each line is chosen to fit at 1120px.
     const bar = () => [
       h("div", { class: "toolbar" },
         search,
@@ -49,6 +50,10 @@
       h("div", { class: "toolbar" },
         h("div", { class: "muted" }, t("Difficulty")),
         ui.chips(Store.LEVELS.map((name, n) => [n, name, "", n]), filter.levels, draw)),
+      h("div", { class: "toolbar" },
+        h("div", { class: "muted" }, t("Submissions")),
+        App.seg([["", "All"], ["2", "≥2"], ["3", "≥3"], ["5", "≥5"]], filter.min_attempts ? String(filter.min_attempts) : "",
+          v => { filter.min_attempts = Number(v) || 0; redraw(); })),
     ];
     const top = h("div");
     const redraw = () => { top.replaceChildren(...bar()); draw(); };
