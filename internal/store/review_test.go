@@ -300,7 +300,7 @@ func TestSkipTakesAProblemOutOfTheReviewWork(t *testing.T) {
 	exec(t, s, `INSERT INTO submission (platform_id, problem_id, submitted_at, verdict, source) VALUES ('atcoder', 4, 500, 'TLE', 'manual')`)
 	pending := func() []int64 {
 		t.Helper()
-		rs, err := s.Problems(Filter{Pending: true})
+		rs, err := s.Problems(Filter{Status: FilterPending})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -323,7 +323,7 @@ func TestSkipTakesAProblemOutOfTheReviewWork(t *testing.T) {
 	if len(tasks(t, s)) != 1 {
 		t.Errorf("the queue still holds more than problem 2: %v", tasks(t, s))
 	}
-	rs, err := s.Problems(Filter{Skipped: true})
+	rs, err := s.Problems(Filter{Status: FilterSkipped})
 	if err != nil || len(rs) != 1 || rs[0].ID != 4 {
 		t.Fatalf("skipped list %v, %v", ids(rs), err)
 	}
@@ -360,7 +360,7 @@ func TestASkippedProblemStaysSkippedThroughASync(t *testing.T) {
 		{PID: "abc350_d", SubmittedAt: 500, Verdict: "WA", Source: "api"}}}, day0.Unix()); err != nil {
 		t.Fatal(err)
 	}
-	rs, err := s.Problems(Filter{Skipped: true})
+	rs, err := s.Problems(Filter{Status: FilterSkipped})
 	if err != nil || len(rs) != 1 || rs[0].ID != 2 {
 		t.Fatalf("skipped list %v, %v", ids(rs), err)
 	}
@@ -451,7 +451,7 @@ func TestTheQueueDropsProblemsThatWereNeverAccepted(t *testing.T) {
 		t.Error("the answers went with the task")
 	}
 	// It still waits for nothing: the cause explains it.
-	rows, _ := s.Problems(Filter{Pending: true})
+	rows, _ := s.Problems(Filter{Status: FilterPending})
 	if len(rows) != 0 {
 		t.Errorf("待复盘 %v", ids(rows))
 	}

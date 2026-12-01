@@ -2,7 +2,9 @@
 // submissions and the student's review. The detail opens in place of the
 // list (App.ui.openProblem) and goes back to it with the filters kept.
 (function () {
-  const filter = { q: "", platform: "", status: "", pending: false, skipped: false, min_attempts: 0, levels: [] };
+  // One filter record: the status carries the three derived states too
+  // (待复盘, 计划中, 已跳过), so one control can ask for any of them.
+  const filter = { q: "", platform: "", status: "", min_attempts: 0, levels: [] };
   let open = null;
 
   App.page({
@@ -12,8 +14,8 @@
     icon: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5 6h6M5 8.5h6M5 11h3.5"/>',
     render(el) {
       if (App.ui.opening != null) { open = App.ui.opening; App.ui.opening = null; }
-      if (App.ui.pendingOnly) { Object.assign(filter, { q: "", platform: "", status: "", pending: true, skipped: false, min_attempts: 0, levels: [] }); App.ui.pendingOnly = false; open = null; }
-      if (App.ui.planOnly) { Object.assign(filter, { q: "", platform: "", status: "planned", pending: false, skipped: false, min_attempts: 0, levels: [] }); App.ui.planOnly = false; open = null; }
+      if (App.ui.pendingOnly) { Object.assign(filter, { q: "", platform: "", status: "pending", min_attempts: 0, levels: [] }); App.ui.pendingOnly = false; open = null; }
+      if (App.ui.planOnly) { Object.assign(filter, { q: "", platform: "", status: "planned", min_attempts: 0, levels: [] }); App.ui.planOnly = false; open = null; }
       if (open != null) detail(el, open); else list(el);
     },
   });
@@ -28,32 +30,33 @@
     let wait;
     search.addEventListener("input", () => { filter.q = search.value; clearTimeout(wait); wait = setTimeout(draw, 150); });
 
-    // bar is lines of filters rather than one long row that wraps where it
-    // likes: what and where (the search, the platform), how far it got (the
-    // status and the two review switches), the eight levels, which need a line
-    // of their own to keep their names readable at the window's narrowest, and
-    // how many submissions it took — the list's own count, so the filter and
-    // the column can't disagree. Each line is chosen to fit at 1120px.
+    // bar is three lines: what and where (the search, the platform), how far it
+    // got (one status control, which also carries 待复盘 / 计划中 / 已跳过), and
+    // the two range filters as menus. The nine difficulty names and the four
+    // submission counts would take two more lines as chips, and leave the table
+    // six rows at the window's smallest; a menu keeps its button one word wide
+    // and says how much is on.
     const bar = () => [
       h("div", { class: "toolbar" },
         search,
         App.seg([["", "All"], ...platforms.map(p => [p.id, p.name])], filter.platform, v => { filter.platform = v; redraw(); })),
       h("div", { class: "toolbar" },
-        App.seg([["", "All"], ...Store.FILTER_STATUSES], filter.status, v => { filter.status = v; redraw(); }),
-        // The two review switches answer what is left and what was taken out:
-        // on together they would always be an empty list, so one clears the
-        // other.
-        h("button", { type: "button", class: "chip" + (filter.pending ? " on" : ""), "aria-pressed": String(filter.pending),
-          onclick: () => { filter.pending = !filter.pending; if (filter.pending) filter.skipped = false; redraw(); } }, t("To review only")),
-        h("button", { type: "button", class: "chip" + (filter.skipped ? " on" : ""), "aria-pressed": String(filter.skipped),
-          onclick: () => { filter.skipped = !filter.skipped; if (filter.skipped) filter.pending = false; redraw(); } }, t("Skipped"))),
+        App.seg([["", "All"], ...Store.FILTER_STATUSES], filter.status, v => { filter.status = v; redraw(); })),
       h("div", { class: "toolbar" },
-        h("div", { class: "muted" }, t("Difficulty")),
-        ui.chips(Store.LEVELS.map((name, n) => [n, name, "", n]), filter.levels, draw)),
-      h("div", { class: "toolbar" },
-        h("div", { class: "muted" }, t("Submissions")),
-        App.seg([["", "All"], ["2", "≥2"], ["3", "≥3"], ["5", "≥5"]], filter.min_attempts ? String(filter.min_attempts) : "",
-          v => { filter.min_attempts = Number(v) || 0; redraw(); })),
+        ui.menu(
+          () => filter.levels.length
+            ? t("Difficulty: {n}").replace("{n}", filter.levels.length)
+            : t("Difficulty: all"),
+          () => Store.LEVELS.map((name, n) => ({ value: n, label: ui.level(n), on: filter.levels.includes(n), dot: ui.lv(n) })),
+          v => {
+            const i = filter.levels.indexOf(v);
+            if (i >= 0) filter.levels.splice(i, 1); else filter.levels.push(v);
+            draw();
+          }, true),
+        ui.menu(
+          () => filter.min_attempts ? t("Submissions: ≥{n}").replace("{n}", filter.min_attempts) : t("Submissions: all"),
+          () => [0, 2, 3, 5].map(n => ({ value: n, label: n ? t("≥{n} times").replace("{n}", n) : t("Any count"), on: filter.min_attempts === n })),
+          v => { filter.min_attempts = v; draw(); }, false)),
     ];
     const top = h("div");
     const redraw = () => { top.replaceChildren(...bar()); draw(); };

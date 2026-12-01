@@ -91,14 +91,21 @@ type Detail struct {
 type Filter struct {
 	Q        string `json:"q"`        // text in the pid, title or a tag
 	Platform string `json:"platform"` // platform id
-	Status   string `json:"status"`
-	Pending  bool   `json:"pending"` // only problems waiting for a review
-	Skipped  bool   `json:"skipped"` // only problems taken out of it by hand
-	Levels   []int  `json:"levels"`  // any of these diff_levels (0 is unknown)
+	// Status keeps one status, or one of the two derived states the list's
+	// column also shows: "pending" (待复盘) and "skipped" (已跳过).
+	Status string `json:"status"`
+	Levels []int  `json:"levels"` // any of these diff_levels (0 is unknown)
 	// MinAttempts keeps the problems with at least this many submissions: the
 	// list's own count, so a problem passed on the fifth try can be found.
 	MinAttempts int `json:"min_attempts"`
 }
+
+// FilterPending and FilterSkipped are the list's two derived states, usable
+// wherever a status is (docs/product/pages.md, 题目).
+const (
+	FilterPending = "pending"
+	FilterSkipped = "skipped"
+)
 
 // ErrNotFound is returned for an id that isn't there.
 var ErrNotFound = errors.New("not found")
@@ -323,10 +330,13 @@ func (s *Store) Problems(f Filter) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The status is worked out in Go, so its filters run here.
+	// The status is worked out in Go, so its filters run here. Two of the
+	// values are not statuses but the states the list's column prints beside
+	// them, so one control can ask for any of them.
 	out := all[:0]
 	for _, r := range all {
-		if (f.Status == "" || r.Status == f.Status) && (!f.Pending || r.Pending) && (!f.Skipped || r.Skip) {
+		if f.Status == "" || f.Status == r.Status ||
+			(f.Status == FilterPending && r.Pending) || (f.Status == FilterSkipped && r.Skip) {
 			out = append(out, r)
 		}
 	}

@@ -24,9 +24,10 @@
     ["unknown_algo", "Didn't know the algorithm"],
   ];
   const LEVELS = ["Unknown", "Entry", "Junior−", "Junior", "Junior+/Senior−", "Senior", "Senior+/Provincial−", "Provincial/NOI−", "NOI/NOI+/CTSC"];
-  // What the list can filter by: the statuses a review can hold, plus the
-  // plan, which is derived from the problem and never stored as a review.
-  const FILTER_STATUSES = [...STATUSES, ["planned", "Planned"]];
+  // What the list can filter by: the statuses a review can hold, plus the three
+  // the list works out for itself — the plan, 待复盘 and 已跳过 — which are never
+  // stored as a review but are what the list's column shows.
+  const FILTER_STATUSES = [...STATUSES, ["pending", "To review"], ["planned", "Planned"], ["skipped", "Skipped"]];
 
   const api = (path, body) => App.api(path, body);
 
@@ -47,8 +48,6 @@
       if (f.q) q.set("q", f.q);
       if (f.platform) q.set("platform", f.platform);
       if (f.status) q.set("status", f.status);
-      if (f.pending) q.set("pending", "1");
-      if (f.skipped) q.set("skipped", "1");
       if (f.min_attempts > 1) q.set("min_attempts", f.min_attempts);
       for (const l of f.levels || []) q.append("level", l);
       return api("/api/problems?" + q);

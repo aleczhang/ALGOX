@@ -168,8 +168,7 @@ func problems(s *store.Store, r *http.Request) (any, error) {
 		return nil, err
 	}
 	return s.Problems(store.Filter{Q: q.Get("q"), Platform: q.Get("platform"), Status: q.Get("status"),
-		Pending: q.Get("pending") == "1", Skipped: q.Get("skipped") == "1", Levels: levels,
-		MinAttempts: least})
+		Levels: levels, MinAttempts: least})
 }
 
 // minAttempts reads min_attempts: the smallest number of submissions to keep.

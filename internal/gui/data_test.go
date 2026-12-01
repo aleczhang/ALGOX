@@ -561,7 +561,7 @@ func TestSavingTheReviewFloorDecidesWhatWaits(t *testing.T) {
 	waiting := func() bool {
 		t.Helper()
 		var rows []store.Row
-		if code := call(t, h, "GET", "/api/problems?pending=1", "", &rows); code != 200 {
+		if code := call(t, h, "GET", "/api/problems?status=pending", "", &rows); code != 200 {
 			t.Fatalf("pending list: %d", code)
 		}
 		return len(rows) == 1
@@ -617,7 +617,7 @@ func TestSkipRouteTakesAProblemOutOfTheReviewWork(t *testing.T) {
 	}, 2); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := s.Problems(store.Filter{Pending: true})
+	rows, err := s.Problems(store.Filter{Status: store.FilterPending})
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("pending: %v %v", rows, err)
 	}
@@ -637,10 +637,10 @@ func TestSkipRouteTakesAProblemOutOfTheReviewWork(t *testing.T) {
 	if !row.Skip || row.Pending {
 		t.Errorf("answer: skip %v, pending %v", row.Skip, row.Pending)
 	}
-	if got := list("pending=1"); len(got) != 0 {
+	if got := list("status=pending"); len(got) != 0 {
 		t.Errorf("待复盘 still holds %v", got)
 	}
-	if got := list("skipped=1"); len(got) != 1 || got[0].ID != rows[0].ID {
+	if got := list("status=skipped"); len(got) != 1 || got[0].ID != rows[0].ID {
 		t.Errorf("skipped list %v", got)
 	}
 	// The detail page is where it is put back, so it has to show the mark.
@@ -651,7 +651,7 @@ func TestSkipRouteTakesAProblemOutOfTheReviewWork(t *testing.T) {
 	if code := call(t, h, "POST", "/api/problems/"+id+"/skip", `{"skip":false}`, &row); code != 200 || row.Skip {
 		t.Errorf("put back: %d, skip %v", code, row.Skip)
 	}
-	if got := list("pending=1"); len(got) != 1 {
+	if got := list("status=pending"); len(got) != 1 {
 		t.Errorf("待复盘 after putting it back: %v", got)
 	}
 	// What the route refuses: no skip, a bad one, an id that isn't there.
