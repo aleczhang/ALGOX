@@ -1,8 +1,8 @@
 // Store is the pages' only way to the data: problems, submissions, reviews,
 // accounts and imports, from algox.db through /api/* (internal/gui/data.go,
 // internal/store). The kinds below are the values the schema allows; Go
-// checks them too. A pasted table is still read here; a pasted problem link
-// is read by Go, which knows each platform's address.
+// checks them too. A pasted problem link is read by Go, which knows each
+// platform's address.
 (function () {
 
   // The kinds the schema allows. The labels are English keys for t().
@@ -35,9 +35,6 @@
     VERDICTS, STATUSES, FILTER_STATUSES, CAUSES, LEVELS,
 
     async platforms() { return api("/api/platforms"); },
-
-    // addPlatform adds a platform of the user's own and answers it.
-    async addPlatform(name) { return api("/api/platforms", { name, engine: "", base_url: "" }); },
 
     // problems answers the list, newest submission first. f: q (text in the
     // pid, title or a tag), platform, status, pending (true: only those),
@@ -134,8 +131,7 @@
     async sync(accountId) { return (await api("/api/accounts/" + accountId + "/sync", {})).run; },
 
     // parseLink names the platform and the problem id in a problem's link,
-    // or answers null. Go reads it, because it knows the built-in platforms'
-    // shapes and each custom platform's base_url.
+    // or answers null. Go reads it, because it knows each platform's shape.
     async parseLink(url) { return api("/api/link?" + new URLSearchParams({ url })); },
 
     // addManual adds one problem with one submission, as the Import page's
@@ -146,44 +142,7 @@
       const r = await api("/api/import/manual", { platform: f.platform, pid: f.pid, title: f.title || "", url: f.url || "", verdict: f.verdict, score: f.score ?? null });
       return r.id;
     },
-
-    // parsePaste reads a table copied from an OJ's submissions page: one
-    // row a line, cells split by tabs (or 2+ spaces). cols names each
-    // column's field ("pid", "title", "verdict", "time", "" to skip).
-    parsePaste(text, cols) {
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const cells = lines.map(l => l.split(/\t| {2,}/).map(c => c.trim()));
-      return cells.map(cs => {
-        const r = {};
-        cols.forEach((name, i) => { if (name) r[name] = cs[i] || ""; });
-        r.verdict_raw = r.verdict || "";
-        r.verdict = normVerdict(r.verdict_raw);
-        return r;
-      }).filter(r => r.pid);
-    },
-
-    // importPaste adds parsed rows to a platform and answers the import. A
-    // row whose time can't be read fails the whole import, naming the row.
-    async importPaste(platformId, rows) {
-      const r = await api("/api/import/paste", {
-        platform: platformId,
-        rows: rows.map(x => ({ pid: x.pid, title: x.title || "", verdict: x.verdict, verdict_raw: x.verdict_raw || "", submitted_at: Math.floor(Date.parse(x.time) / 1000) || 0, score: null })),
-      });
-      return { ...r.run, added_problems: r.added_problems };
-    },
   };
-
-  // normVerdict maps a verdict as OJs write it to one of VERDICTS.
-  function normVerdict(s) {
-    const v = s.toUpperCase().replace(/[^A-Z]/g, "");
-    if (["AC", "OK", "ACCEPTED"].includes(v) || s.includes("通过") && !s.includes("未")) return "AC";
-    if (v.startsWith("WA") || v.startsWith("WRONG") || s.includes("答案错误") || s.includes("未通过")) return "WA";
-    if (v.startsWith("TLE") || v.startsWith("TIME") || s.includes("超时")) return "TLE";
-    if (v.startsWith("MLE") || v.startsWith("MEMORY") || s.includes("内存")) return "MLE";
-    if (v.startsWith("RE") || v.startsWith("RUNTIME") || s.includes("运行错误")) return "RE";
-    if (v.startsWith("CE") || v.startsWith("COMPIL") || s.includes("编译错误")) return "CE";
-    return "OTHER";
-  }
 
   window.Store = Store;
 })();

@@ -10,7 +10,7 @@
 - 去重靠唯一键：题目 `(platform_id, pid)`，提交 `(platform_id, remote_id)`。重复导入不产生重复数据。
 - 时间一律存 Unix 秒（UTC）。
 - 登录凭据（如洛谷 Cookie）不进数据库，单独存 0600 文件，同 `web-page.json` 的做法。
-- 没有提交号的提交（粘贴、手动）按 `(problem_id, submitted_at, verdict)` 去重，靠部分唯一索引 `submission_noid`。
+- 没有提交号的提交（手动添加的，以及旧数据库里粘贴来的）按 `(problem_id, submitted_at, verdict)` 去重，靠部分唯一索引 `submission_noid`。
 - `submission.platform_id` 写入时从题目取，调用方不传。
 - 枚举字段（结果、来源、复盘状态、错因、导入类型和结果、难度档位）都有 `CHECK`。
 - 内置平台在每次打开数据库时补齐；上次退出时仍为 `running` 的导入，打开时改为 `failed`。
@@ -25,13 +25,14 @@
 （如 `ALGOX_HOME=/tmp/algox-demo`），不与真实数据混放，删掉该目录即清理。
 
 ```sql
--- 平台：内置的 codeforces / atcoder / luogu，以及用户建的自定义平台
+-- 平台：内置的 codeforces / atcoder / luogu；旧数据库里可能还有
+-- 自定义平台（'custom-<n>'），粘贴导入删除后不再能新建
 CREATE TABLE platform (
   id        TEXT PRIMARY KEY,          -- 'codeforces' 'atcoder' 'luogu' 'custom-<n>'
   name      TEXT NOT NULL,             -- 显示名
   builtin   INTEGER NOT NULL DEFAULT 0,
   engine    TEXT,                      -- 自定义平台所用的 OJ 系统：'hydro' 'hustoj' 'qduoj' ...，未知为 NULL
-  base_url  TEXT                       -- 用于从链接识别平台
+  base_url  TEXT                       -- 自定义平台的地址；内置平台不用
 );
 
 -- 平台账号：一个平台可有多个账号（如大号、小号）
@@ -90,8 +91,8 @@ CREATE TABLE submission (
   time_ms      INTEGER,
   memory_kb    INTEGER,
   in_contest   INTEGER,                -- 1 赛时，0 赛后，NULL 未知
-  code         TEXT,                   -- 只有手动粘贴才有
-  source       TEXT NOT NULL,          -- 'api' 'paste' 'manual'
+  code         TEXT,                   -- 导入不写这一列；只有旧数据库里粘贴来的提交有
+  source       TEXT NOT NULL,          -- 'api' 'manual'；'paste' 只在旧数据库里
   import_id    INTEGER REFERENCES import_run(id),
   UNIQUE (platform_id, remote_id)
 );
@@ -116,9 +117,9 @@ CREATE TABLE review_cause (
 -- 每次同步或导入一条，用于“导入记录”和排查
 CREATE TABLE import_run (
   id          INTEGER PRIMARY KEY,
-  account_id  INTEGER REFERENCES account(id), -- 粘贴导入、手动添加为 NULL
+  account_id  INTEGER REFERENCES account(id), -- 手动添加为 NULL，旧数据里的粘贴导入也是
   platform_id TEXT NOT NULL REFERENCES platform(id),
-  kind        TEXT NOT NULL,           -- 'sync' 'paste' 'manual'
+  kind        TEXT NOT NULL,           -- 'sync' 'manual'；'paste' 只在旧数据库里
   started_at  INTEGER NOT NULL,
   finished_at INTEGER,
   result      TEXT NOT NULL,           -- 'ok' 'failed' 'running'

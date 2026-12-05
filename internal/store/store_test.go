@@ -73,7 +73,7 @@ func TestSubmissionsAreDeduplicated(t *testing.T) {
 	s, _ := open(t)
 	exec(t, s, `INSERT INTO problem (platform_id, pid, title) VALUES ('codeforces', '4A', 'Watermelon')`)
 	ins := `INSERT OR IGNORE INTO submission (platform_id, remote_id, problem_id, submitted_at, verdict, source)
-		VALUES ('codeforces', ?, 1, ?, ?, 'paste')`
+		VALUES ('codeforces', ?, 1, ?, ?, 'manual')`
 	exec(t, s, ins, "77", 100, "WA")
 	exec(t, s, ins, "77", 200, "AC") // same remote id
 	exec(t, s, ins, nil, 300, "WA")

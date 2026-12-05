@@ -1,19 +1,15 @@
-// Import: platform accounts and their sync, a table pasted from an OJ that
-// has no API, problems planned for later, one problem added by hand, and the
-// log of past imports.
+// Import: platform accounts and their sync, problems planned for later, one
+// problem added by hand, and the log of past imports.
 (function () {
-  // The paste box keeps its text and columns while the page redraws.
-  const paste = { platform: "", newName: "", text: "", cols: ["pid", "title", "verdict", "time"] };
   // The plan box keeps its text and the last check while the page redraws.
   const plan = { text: "", checked: null, done: null };
   // A bulk refresh runs one problem at a time (a Luogu page is a second each),
   // so it reports where it is and keeps going while the page redraws.
   const gaps = { total: 0, done: 0, failed: 0, running: false, note: "" };
-  const FIELDS = [["", "Skip"], ["pid", "Problem id"], ["title", "Title"], ["verdict", "Verdict"], ["time", "Time"]];
 
   // Luogu needs a session cookie to read records, so one is pasted here;
   // it is kept in a file of its own, never in the database. cookieOpen
-  // keeps the paste box open while the page redraws.
+  // keeps the cookie box open while the page redraws.
   let cookieOpen = false;
   function luoguCookieBox(h, run) {
     const text = h("textarea", { class: "area code", rows: "3", spellcheck: "false",
@@ -75,53 +71,6 @@
         setTimeout(() => { if (App.view === "import") App.render(); }, 2000);
       }
       el.append(box);
-
-      // paste: a table copied from an OJ's submissions page
-      el.append(h("div", { class: "sec" }, t("Paste from an OJ")));
-      const custom = platforms.filter(p => !p.builtin);
-      if (!custom.some(p => p.id === paste.platform)) paste.platform = custom.length ? custom[0].id : "";
-      const newName = h("input", { class: "field wide", value: paste.newName, placeholder: t("New platform"), "aria-label": t("New platform") });
-      newName.addEventListener("input", () => { paste.newName = newName.value; });
-      const addPlatform = h("button", { type: "button", class: "btn", onclick: run(async () => {
-        const p = await Store.addPlatform(newName.value);
-        paste.platform = p.id;
-        paste.newName = "";
-        App.render();
-      }) }, t("Add"));
-      const text = h("textarea", { class: "area code", rows: "5", spellcheck: "false", placeholder: t("Copy the table on the OJ's submissions page and paste it here") }, paste.text);
-      const cols = h("div", { class: "cols" });
-      const preview = h("div");
-      const drawPaste = () => {
-        paste.text = text.value;
-        const first = paste.text.split(/\r?\n/).find(l => l.trim());
-        const n = first ? first.trim().split(/\t| {2,}/).length : 0;
-        while (paste.cols.length < n) paste.cols.push("");
-        cols.replaceChildren(...paste.cols.slice(0, n).map((c, i) => h("div", { class: "col-pick" },
-          h("div", { class: "k" }, t("Column {n}").replace("{n}", i + 1)),
-          App.seg(FIELDS, c, v => { paste.cols[i] = v; drawPaste(); }))));
-        const rows = n ? Store.parsePaste(paste.text, paste.cols.slice(0, n)) : [];
-        preview.replaceChildren(rows.length ? h("table", { class: "tbl" },
-          h("thead", null, h("tr", null, ["Problem id", "Title", "Verdict", "Time"].map(c => h("th", null, t(c))))),
-          h("tbody", null, rows.slice(0, 6).map(r => h("tr", null,
-            h("td", { class: "pid" }, r.pid), h("td", null, r.title || "—"), h("td", null, ui.verdict(r)), h("td", { class: "muted num" }, r.time || "—"))))) : "");
-        preview.rows = rows;
-      };
-      text.addEventListener("input", drawPaste);
-      const sample = "1005\t树的直径\tAccepted\t2026-05-02 19:20\n1006\t拓扑排序\tWrong Answer\t2026-05-02 20:05";
-      el.append(h("div", { class: "card rows" },
-        row(t("Platform"), null, [custom.length ? App.seg(custom.map(p => [p.id, p.name]), paste.platform, v => { paste.platform = v; App.render(); }) : "", newName, addPlatform]),
-        h("div", { class: "row col" }, text, cols, preview),
-        h("div", { class: "row end" },
-          h("button", { type: "button", class: "btn", onclick: () => { text.value = sample; drawPaste(); } }, t("Try a sample")),
-          h("button", { type: "button", class: "btn primary", onclick: run(async () => {
-            if (!paste.platform) throw new Error(t("Add a platform for this OJ first"));
-            if (!preview.rows || !preview.rows.length) throw new Error(t("Nothing to import: no row has a problem id"));
-            const r = await Store.importPaste(paste.platform, preview.rows);
-            paste.text = "";
-            App.toast(t("{n} added").replace("{n}", r.added));
-            App.render();
-          }) }, t("Import")))));
-      drawPaste();
 
       // plan: problems to do that have never been submitted, so the row has
       // nothing but what the platform's own catalogue says about them

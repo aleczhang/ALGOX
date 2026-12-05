@@ -52,30 +52,22 @@ func call(t *testing.T, h http.Handler, method, path, body string, out any) int 
 func TestDataRoutes(t *testing.T) {
 	h := dataHandler(t)
 
-	var p store.Platform
-	if c := call(t, h, "POST", "/api/platforms", `{"name":"XX OJ"}`, &p); c != 200 || p.ID != "custom-1" {
-		t.Fatalf("add platform: %d %+v", c, p)
-	}
-	var res store.ImportResult
-	paste := `{"platform":"custom-1","rows":[{"pid":"1003","title":"最短路计数","verdict":"WA","submitted_at":100},
-		{"pid":"1003","verdict":"AC","submitted_at":200}]}`
-	if c := call(t, h, "POST", "/api/import/paste", paste, &res); c != 200 || res.Run.Added != 2 || res.AddedProblems != 1 {
-		t.Fatalf("paste: %d %+v", c, res)
-	}
-	// A row with no time fails the whole paste and says which row.
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("POST", "/api/import/paste", strings.NewReader(`{"platform":"custom-1","rows":[{"pid":"1","verdict":"AC"}]}`)))
-	if w.Code != 400 || !strings.Contains(w.Body.String(), "submission 1") {
-		t.Fatalf("paste with no time: %d %s", w.Code, w.Body)
+	var platforms []store.Platform
+	if c := call(t, h, "GET", "/api/platforms", "", &platforms); c != 200 || len(platforms) != 3 {
+		t.Fatalf("platforms: %d %+v", c, platforms)
 	}
 
+	// Two problems added by the Import page's manual form.
 	var added struct{ ID int64 }
 	if c := call(t, h, "POST", "/api/import/manual", `{"platform":"luogu","pid":"P1001","title":"A+B","verdict":"AC"}`, &added); c != 200 || added.ID == 0 {
 		t.Fatalf("manual: %d %+v", c, added)
 	}
+	if c := call(t, h, "POST", "/api/import/manual", `{"platform":"codeforces","pid":"4A","title":"Watermelon","verdict":"WA"}`, &added); c != 200 || added.ID == 0 {
+		t.Fatalf("manual: %d %+v", c, added)
+	}
 
 	var rows []store.Row
-	if c := call(t, h, "GET", "/api/problems?platform=custom-1&status=ac", "", &rows); c != 200 || len(rows) != 1 || rows[0].Title != "最短路计数" {
+	if c := call(t, h, "GET", "/api/problems?platform=luogu&status=ac", "", &rows); c != 200 || len(rows) != 1 || rows[0].Title != "A+B" {
 		t.Fatalf("problems: %d %+v", c, rows)
 	}
 	// The difficulty filter is a set: one level= per level switched on. Both
@@ -120,7 +112,7 @@ func TestDataRoutes(t *testing.T) {
 		t.Fatalf("overview: %d %+v", c, o)
 	}
 	var im []store.ImportRun
-	if c := call(t, h, "GET", "/api/imports", "", &im); c != 200 || len(im) != 3 {
+	if c := call(t, h, "GET", "/api/imports", "", &im); c != 200 || len(im) != 2 {
 		t.Fatalf("imports: %d %d", c, len(im))
 	}
 }
@@ -327,8 +319,6 @@ func TestStatsRoute(t *testing.T) {
 
 func TestLinkRoute(t *testing.T) {
 	h := dataHandler(t)
-	var p store.Platform
-	call(t, h, "POST", "/api/platforms", `{"name":"XX OJ","base_url":"https://oj.example.com"}`, &p)
 
 	// got is the route's answer as "platform pid", empty when it knows no
 	// such link.
@@ -346,7 +336,7 @@ func TestLinkRoute(t *testing.T) {
 		"https://codeforces.com/problemset/problem/1999/c":  "codeforces 1999C",
 		"https://atcoder.jp/contests/abc350/tasks/abc350_d": "atcoder abc350_d",
 		"https://www.luogu.com.cn/problem/P3372":            "luogu P3372",
-		"https://oj.example.com/problem/1003":               p.ID + " 1003",
+		"https://oj.example.com/problem/1003":               "",
 		"https://example.com/nothing":                       "",
 	}
 	for link, want := range cases {
@@ -540,13 +530,13 @@ func TestSavingTheReviewFloorDecidesWhatWaits(t *testing.T) {
 	h := dataHandler(t)
 	s := h.Data.Store
 	// A 普及− problem that failed: at a floor of 1 it waits for a review.
-	run, err := s.BeginImport("paste", "codeforces", nil, 1)
+	run, err := s.BeginImport("manual", "codeforces", nil, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.FinishImport(run, store.Batch{
 		Problems:    []store.ProblemIn{{PID: "1A", Title: "Theatre Square", DiffLevel: 2}},
-		Submissions: []store.SubmissionIn{{PID: "1A", SubmittedAt: 100, Verdict: "WA", Source: "paste"}},
+		Submissions: []store.SubmissionIn{{PID: "1A", SubmittedAt: 100, Verdict: "WA", Source: "manual"}},
 	}, 2); err != nil {
 		t.Fatal(err)
 	}
@@ -607,13 +597,13 @@ func TestSavingTheReviewFloorDecidesWhatWaits(t *testing.T) {
 func TestSkipRouteTakesAProblemOutOfTheReviewWork(t *testing.T) {
 	h := dataHandler(t)
 	s := h.Data.Store
-	run, err := s.BeginImport("paste", "codeforces", nil, 1)
+	run, err := s.BeginImport("manual", "codeforces", nil, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.FinishImport(run, store.Batch{
 		Problems:    []store.ProblemIn{{PID: "1A", Title: "Theatre Square", DiffLevel: 2}},
-		Submissions: []store.SubmissionIn{{PID: "1A", SubmittedAt: 100, Verdict: "WA", Source: "paste"}},
+		Submissions: []store.SubmissionIn{{PID: "1A", SubmittedAt: 100, Verdict: "WA", Source: "manual"}},
 	}, 2); err != nil {
 		t.Fatal(err)
 	}

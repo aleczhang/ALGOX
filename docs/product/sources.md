@@ -10,7 +10,7 @@
 | Codeforces | 官方 `user.status?handle=&from=&count=1000`，每 2 秒最多 1 次；比赛名取 `contest.list`，只在有未知比赛时调用 | `cursor` 为已见最大提交 id。从最新往旧翻，越过 `cursor` 后再多翻到“该账号已有最新提交时间前 3 天”为止；这段内结果变了的提交（系统测试、被 hack、`SKIPPED`）就更新 | 源代码、Gym |
 | AtCoder | 官方无提交 API。取 AtCoder Problems（非官方）`v3/user/submissions?user=&from_second=`，每次 500 条、按时间升序，间隔 ≥ 1 秒；标题/难度/比赛取自 `internal/catalog` 那份题库副本（与〔题库副本〕一节同一份，7 天），副本里没有这条题/这场比赛时才重新下载三个文件 | `cursor` 为最新 `epoch_second`；从“已有最新提交前 3 天”起再读一遍，结果变了的更新 | 源代码、标签；数据比官网晚，接口可能失效 |
 | 洛谷 | 无公开 API；读页面自己的 JSON（`x-lentille-request: content-only` + `x-requested-with: XMLHttpRequest`），`/record/list?user=&page=` 用账号 cookie（`_uid`、`__client_id`）；标签取题目页与 `_lfe/tags`，枚举取 `/_lfe/config`，每次间隔 ≥ 1 秒 | `cursor` 为最新记录号；从已有最新提交时间起往前翻到整页都更旧。**何时停页看响应自己的 `perPage` 与已收条数**（不是代码里假设的 20）：短页、收满 `count`、整页更旧，三者任一即停 | 源代码；未评测完的记录 |
-| 机构 OJ | 归档，不做了（见 [阶段记录](history.md#两批共有的不做)）；现有粘贴入口保持原样 | — | — |
+| 机构 OJ | 归档，不做了（见 [阶段记录](history.md#两批共有的不做)）；粘贴导入的入口已删除，旧数据仍留在库里 | — | — |
 
 `cursor` 只前进：新一次同步算出的位置比存着的更旧时（更窄的重读、最新提交被删），保留原值，
 否则下一次会把整段历史再读一遍。三家的 `cursor` 都是十进制数字（提交 id、秒、记录号）。

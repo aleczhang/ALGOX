@@ -62,7 +62,6 @@ func (h *Handler) dataRoutes() {
 		h.mux.HandleFunc("POST "+path, h.withStore(http.StatusBadRequest, fn))
 	}
 	get("/api/platforms", func(s *store.Store, _ *http.Request) (any, error) { return s.Platforms() })
-	post("/api/platforms", addPlatform)
 	get("/api/problems", problems)
 	get("/api/problems/{id}", func(s *store.Store, r *http.Request) (any, error) {
 		id, err := pathID(r)
@@ -92,7 +91,6 @@ func (h *Handler) dataRoutes() {
 	get("/api/link", func(s *store.Store, r *http.Request) (any, error) {
 		return s.ParseLink(r.URL.Query().Get("url"))
 	})
-	post("/api/import/paste", importPaste)
 	post("/api/import/manual", addManual)
 }
 
@@ -234,18 +232,6 @@ func saveReview(s *store.Store, r *http.Request) (any, error) {
 	return s.SaveReview(id, in, time.Now().Unix())
 }
 
-func addPlatform(s *store.Store, r *http.Request) (any, error) {
-	var in struct {
-		Name    string `json:"name"`
-		Engine  string `json:"engine"`
-		BaseURL string `json:"base_url"`
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	return s.AddPlatform(in.Name, in.Engine, in.BaseURL)
-}
-
 // setAccount adds an account; a Codeforces or AtCoder handle is checked on
 // its site first, and a Codeforces one is stored as Codeforces writes it.
 func (h *Handler) setAccount(s *store.Store, r *http.Request) (any, error) {
@@ -338,37 +324,6 @@ func runImport(s *store.Store, kind, platform string, b store.Batch) (*store.Imp
 		return nil, err
 	}
 	return s.FinishImport(run, b, now)
-}
-
-// pasteRow is one row the page parsed from a pasted table.
-type pasteRow struct {
-	PID         string   `json:"pid"`
-	Title       string   `json:"title"`
-	Verdict     string   `json:"verdict"`
-	VerdictRaw  string   `json:"verdict_raw"`
-	SubmittedAt int64    `json:"submitted_at"`
-	Score       *float64 `json:"score"`
-}
-
-func importPaste(s *store.Store, r *http.Request) (any, error) {
-	var in struct {
-		Platform string     `json:"platform"`
-		Rows     []pasteRow `json:"rows"`
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	var b store.Batch
-	seen := map[string]bool{}
-	for _, row := range in.Rows {
-		if !seen[row.PID] {
-			seen[row.PID] = true
-			b.Problems = append(b.Problems, store.ProblemIn{PID: row.PID, Title: row.Title})
-		}
-		b.Submissions = append(b.Submissions, store.SubmissionIn{PID: row.PID, SubmittedAt: row.SubmittedAt,
-			Verdict: row.Verdict, VerdictRaw: row.VerdictRaw, Score: row.Score, Source: "paste"})
-	}
-	return runImport(s, "paste", in.Platform, b)
 }
 
 // addManual adds one problem, or one submission to a problem already

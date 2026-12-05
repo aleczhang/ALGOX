@@ -36,21 +36,6 @@ func TestSaveReview(t *testing.T) {
 	}
 }
 
-func TestAddPlatform(t *testing.T) {
-	s, _ := open(t)
-	a, err := s.AddPlatform(" XX OJ ", "hydro", "https://oj.example.com/")
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ := s.AddPlatform("YY OJ", "", "")
-	if a.ID != "custom-1" || b.ID != "custom-2" || a.Name != "XX OJ" || a.BaseURL != "https://oj.example.com" {
-		t.Errorf("got %+v, %+v", a, b)
-	}
-	if _, err := s.AddPlatform("  ", "", ""); err == nil {
-		t.Error("a nameless platform was added")
-	}
-}
-
 func TestSetAccountNewHandleIsNewAccount(t *testing.T) {
 	s, _ := open(t)
 	a, err := s.SetAccount("codeforces", "alice")
@@ -133,28 +118,27 @@ func TestSyncThenResyncKeepsReview(t *testing.T) {
 	}
 }
 
-func TestPasteTwiceAddsOnce(t *testing.T) {
+func TestManualTwiceAddsOnce(t *testing.T) {
 	s, _ := open(t)
-	p, _ := s.AddPlatform("XX OJ", "", "")
 	b := Batch{
-		Problems: []ProblemIn{{PID: "1003"}},
+		Problems: []ProblemIn{{PID: "P1003", Title: "最短路计数"}},
 		Submissions: []SubmissionIn{
-			{PID: "1003", SubmittedAt: 100, Verdict: "WA", Source: "paste"},
-			{PID: "1003", SubmittedAt: 200, Verdict: "AC", Source: "paste"},
+			{PID: "P1003", SubmittedAt: 100, Verdict: "WA", Source: "manual"},
+			{PID: "P1003", SubmittedAt: 200, Verdict: "AC", Source: "manual"},
 		},
 	}
 	for i, want := range []int{2, 0} {
-		run, _ := s.BeginImport("paste", p.ID, nil, 10)
+		run, _ := s.BeginImport("manual", "luogu", nil, 10)
 		res, err := s.FinishImport(run, b, 11)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if res.Run.Added != want {
-			t.Errorf("paste %d added %d, want %d", i+1, res.Run.Added, want)
+			t.Errorf("add %d: added %d, want %d", i+1, res.Run.Added, want)
 		}
 	}
 	rows, _ := s.Problems(Filter{})
-	if len(rows) != 1 || rows[0].Title != "1003" || rows[0].Attempts != 2 {
+	if len(rows) != 1 || rows[0].Title != "最短路计数" || rows[0].Attempts != 2 {
 		t.Errorf("rows: %+v", rows)
 	}
 }
@@ -232,8 +216,10 @@ func TestResyncTakesNewVerdictOfSyncedOnly(t *testing.T) {
 	s, _ := open(t)
 	acct, _ := s.SetAccount("codeforces", "alice")
 	sync(t, s, acct, syncBatch(), 1000)
-	run, _ := s.BeginImport("paste", "codeforces", nil, 1100)
-	s.FinishImport(run, Batch{Submissions: []SubmissionIn{{PID: "4A", RemoteID: ptr("50"), SubmittedAt: 150, Verdict: "WA", Source: "paste"}}}, 1101)
+	// 50 is taken only from its own first sight: typed in by hand, it is not
+	// a synced row, so the sync that sees it again leaves its verdict alone.
+	run, _ := s.BeginImport("manual", "codeforces", nil, 1100)
+	s.FinishImport(run, Batch{Submissions: []SubmissionIn{{PID: "4A", RemoteID: ptr("50"), SubmittedAt: 150, Verdict: "WA", Source: "manual"}}}, 1101)
 
 	// System tests turned 11 from AC to WA; seen again unchanged, 10 is no update.
 	b := syncBatch()

@@ -142,10 +142,6 @@ func lg(pid, title, diff string, level int, tags ...string) store.ProblemIn {
 		URL: "https://www.luogu.com.cn/problem/" + pid}
 }
 
-func oj(pid, title string, tags ...string) store.ProblemIn {
-	return store.ProblemIn{PID: pid, Title: title, Tags: tags, URL: "https://oj.example.com/p/" + pid}
-}
-
 // fill writes the demo data through store's own methods, so it is checked
 // as any import is.
 func fill(s *store.Store, now int64) error {
@@ -197,10 +193,6 @@ func fill(s *store.Store, now int64) error {
 		return err
 	}
 	acAcct, err := s.SetAccount("atcoder", "student_ac")
-	if err != nil {
-		return err
-	}
-	custom, err := s.AddPlatform("XX 培训 OJ", "hydro", "https://oj.example.com")
 	if err != nil {
 		return err
 	}
@@ -266,14 +258,6 @@ func fill(s *store.Store, now int64) error {
 		if err := run("manual", "luogu", nil, at(p.subs[0].days, p.subs[0].hours), "manual", []problem{p}); err != nil {
 			return err
 		}
-	}
-
-	if err := run("paste", custom.ID, nil, at(4, 0), "paste", []problem{
-		{oj("1003", "最短路计数", "最短路"), []sub{{days: 5, v: "WA", raw: "Wrong Answer", score: score(30), ms: 210}},
-			&review{causes: []string{"impl_bug"}, minutes: 50, notes: "计数没有取模；dist 相等时要累加，不是覆盖。"}},
-		{oj("1021", "区间 DP 入门", "区间 DP"), []sub{{days: 4, v: "WA", raw: "Wrong Answer", score: score(0), ms: 15}}, nil},
-	}); err != nil {
-		return err
 	}
 
 	// Two 入门 problems: the review floor keeps the kind out of the queue. One

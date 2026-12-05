@@ -278,8 +278,6 @@ a.btn { display: inline-flex; align-items: center; color: inherit; text-decorati
 .area { width: 100%; padding: 8px 10px; border-radius: 8px; border: .5px solid var(--line); background: var(--card); font: inherit; color: inherit; resize: vertical; user-select: text; -webkit-user-select: text; }
 .area.code { font: 12px/1.5 var(--code); }
 .field, .area { user-select: text; -webkit-user-select: text; }
-.cols { display: flex; flex-wrap: wrap; gap: 10px 16px; }
-.col-pick .k { margin-bottom: 4px; font-size: 11.5px; color: var(--muted); }
 
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 14px; border-radius: 8px; background: var(--fg); color: var(--bg); font-size: 12.5px; box-shadow: var(--shadow); }
 

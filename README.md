@@ -12,7 +12,7 @@ account, no cloud: one SQLite file.
 **Brings the history in.** Codeforces, AtCoder and 洛谷 sync an account's
 submissions and keep syncing them incrementally — a second sync reads only what
 is new. 洛谷 needs the user's session cookie (kept in a file of its own, never in
-the database). A pasted table and a hand-added problem work too.
+the database). A problem can also be added by hand from its link.
 
 **Says what needs explaining.** 待复盘 holds the problems nothing has explained
 yet: not passed, or passed only after a struggle — three or more rejected

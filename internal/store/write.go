@@ -11,7 +11,9 @@ import (
 )
 
 // The values the schema's CHECKs allow, so a bad one is refused with a
-// clear message before SQLite's own.
+// clear message before SQLite's own. 'paste' is still allowed because a
+// database written before the paste import was removed holds rows with it;
+// nothing writes one now.
 var (
 	Verdicts = []string{"AC", "WA", "TLE", "MLE", "RE", "CE", "OTHER"}
 	Statuses = []string{"ac", "ac_editorial", "partial", "failed"}
@@ -80,42 +82,6 @@ func (s *Store) SaveReview(problemID int64, in ReviewInput, now int64) (*Detail,
 		return nil, err
 	}
 	return s.Problem(problemID)
-}
-
-// AddPlatform adds a platform of the user's own, named custom-<n>, and
-// answers it.
-func (s *Store) AddPlatform(name, engine, baseURL string) (*Platform, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return nil, errors.New("a platform needs a name")
-	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	rows, err := tx.Query("SELECT id FROM platform WHERE id LIKE 'custom-%'")
-	if err != nil {
-		return nil, err
-	}
-	n := 0
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if k, err := strconv.Atoi(strings.TrimPrefix(id, "custom-")); err == nil && k > n {
-			n = k
-		}
-	}
-	rows.Close()
-	p := Platform{ID: fmt.Sprintf("custom-%d", n+1), Name: name, Engine: strings.TrimSpace(engine), BaseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/")}
-	if _, err := tx.Exec("INSERT INTO platform (id, name, builtin, engine, base_url) VALUES (?, ?, 0, NULLIF(?, ''), NULLIF(?, ''))",
-		p.ID, p.Name, p.Engine, p.BaseURL); err != nil {
-		return nil, err
-	}
-	return &p, tx.Commit()
 }
 
 // SetAccount answers the id of the platform's account with handle, adding
