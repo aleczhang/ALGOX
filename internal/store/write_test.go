@@ -118,6 +118,33 @@ func TestSyncThenResyncKeepsReview(t *testing.T) {
 	}
 }
 
+func TestATitleIsNeverReplacedByItsProblemId(t *testing.T) {
+	s, _ := open(t)
+	acct, _ := s.SetAccount("codeforces", "alice")
+	sync(t, s, acct, syncBatch(), 1000) // stores "Watermelon"
+
+	// A sync that loaded no catalogue knows only the id, and AtCoder's batch
+	// then names the problem by it. That is not a new title: rewriting it
+	// would turn "Watermelon" into "4A" on every sync of a recent submission.
+	b := syncBatch()
+	b.Problems[0].Title = "4A"
+	b.Cursor = ptr("11")
+	if res := sync(t, s, acct, b, 2000); res.AddedProblems != 0 {
+		t.Fatalf("second sync: %+v", res)
+	}
+	d, _ := s.Problem(1)
+	if d.Title != "Watermelon" {
+		t.Errorf("the id was written over the title: %q", d.Title)
+	}
+
+	// A batch that does know the name still writes it.
+	b.Problems[0].Title = "Watermelon (re-read)"
+	sync(t, s, acct, b, 3000)
+	if d, _ = s.Problem(1); d.Title != "Watermelon (re-read)" {
+		t.Errorf("a real title was ignored: %q", d.Title)
+	}
+}
+
 func TestManualTwiceAddsOnce(t *testing.T) {
 	s, _ := open(t)
 	b := Batch{

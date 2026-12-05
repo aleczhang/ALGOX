@@ -10,6 +10,18 @@ the rule.
 Rule: every write route checks through the package that owns the file.
 -->
 
+## 2026-12-02: every AtCoder sync renamed recently submitted problems after their id
+A re-sync reads the last three days of submissions again, so those problems are
+in the batch. When the sync needed no catalogue it named each problem by its id
+(`atcoder.Batch`'s fallback for a problem nobody has stored), and `write` took
+any non-empty title as news — so the real title stored at the first import was
+replaced by `abc486_a` on the next sync. Ten rows in the student's database lost
+their titles this way, while the kept catalogue still had all of them.
+Rule: a fallback value is not an update. A field filled with a stand-in on
+insert (an id for a title, an id for a contest name) must be ignored by the
+upsert that runs on every later import — or the loop of "sync sees the same row
+again" erases what a better source once knew.
+
 ## 2026-11-30: a queue that mixed "not solved" with "may forget" became a backlog
 The review queue admitted anything not accepted, so it filled with problems the
 student had never solved — 87 of them in a real database, every one still

@@ -278,13 +278,16 @@ func (s *Store) write(r ImportRun, b Batch, now int64) (*ImportResult, error) {
 			// Adding a problem by hand that is already there adds its
 			// submission and leaves the problem as it was.
 		case err == nil:
+			// A batch that only knows the problem's id (AtCoder's, when the
+			// sync loaded no catalogue) must not write it over a title that is
+			// already there: the id is what an insert falls back to, not news.
 			_, err = tx.Exec(`UPDATE problem SET
 					contest_id = COALESCE(?, contest_id),
-					title = COALESCE(NULLIF(?, ''), title),
+					title = CASE WHEN ? <> '' AND ? <> pid THEN ? ELSE title END,
 					url = COALESCE(NULLIF(?, ''), url),
 					diff_raw = COALESCE(NULLIF(?, ''), diff_raw),
 					diff_level = CASE WHEN ? > 0 THEN ? ELSE diff_level END
-				WHERE id = ?`, contest, p.Title, p.URL, p.DiffRaw, p.DiffLevel, p.DiffLevel, id)
+				WHERE id = ?`, contest, p.Title, p.Title, p.Title, p.URL, p.DiffRaw, p.DiffLevel, p.DiffLevel, id)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("problem %s: %w", p.PID, err)
